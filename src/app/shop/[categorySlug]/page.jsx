@@ -3,6 +3,8 @@ import { categories, getCategoryBySlug } from "@/lib/categories";
 import CategoryContent from "@/components/CategoryContent";
 import { ShopPageSkeleton } from "@/components/Skeletons";
 
+export const dynamic = "force-dynamic";
+
 export function generateStaticParams() {
   return categories.map((category) => ({ categorySlug: category.slug }));
 }

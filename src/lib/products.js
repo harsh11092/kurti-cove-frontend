@@ -1,9 +1,9 @@
 import { categories } from "@/lib/categories";
 
-const productApiBase = process.env.KURTICOVE_PRODUCT_API_URL?.replace(
-  /\/+$/,
-  ""
-);
+const productApiBase = (
+  process.env.KURTICOVE_PRODUCT_API_URL ||
+  "https://kurti-cove-backend.onrender.com/api/product"
+).replace(/\/+$/, "");
 
 const categorySlugs = {
   "co-ord": "co-ord-kurti-sets",
@@ -81,15 +81,22 @@ function normalizeProduct(product) {
 
 async function requestProductData(path, { notFoundIsNull = false } = {}) {
   if (!productApiBase) {
-    throw new Error(
-      "Missing KURTICOVE_PRODUCT_API_URL. Configure it in the server environment."
+    console.warn(
+      "Missing KURTICOVE_PRODUCT_API_URL. Configure it in .env.local."
     );
+    return null;
   }
 
-  const response = await fetch(`${productApiBase}${path}`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
+  let response;
+  try {
+    response = await fetch(`${productApiBase}${path}`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+  } catch (error) {
+    console.warn("Product API is unavailable:", error);
+    return null;
+  }
 
   if (response.status === 404 && notFoundIsNull) return null;
   if (!response.ok) {
@@ -107,6 +114,7 @@ async function requestProductData(path, { notFoundIsNull = false } = {}) {
 
 export async function getAllProducts() {
   const data = await requestProductData("?page=1&limit=100");
+  if (data == null) return [];
   if (!Array.isArray(data)) {
     throw new Error("The product API did not return a product list.");
   }
@@ -115,6 +123,7 @@ export async function getAllProducts() {
 
 export async function getProductCategories() {
   const data = await requestProductData("/categories");
+  if (data == null) return categories;
   if (!Array.isArray(data)) {
     throw new Error("The product API did not return category data.");
   }
@@ -167,6 +176,7 @@ export async function getProductsByCategory(categorySlug) {
   const data = await requestProductData(
     `?category=${encodeURIComponent(category.apiCategory)}&page=1&limit=100`
   );
+  if (data == null) return [];
   if (!Array.isArray(data)) {
     throw new Error("The product API did not return a category product list.");
   }
@@ -177,6 +187,7 @@ export async function getRelatedProducts(product, limit = 5) {
   const data = await requestProductData(
     `/similar?productId=${encodeURIComponent(product._id ?? product.slug)}`
   );
+  if (data == null) return [];
   if (!Array.isArray(data)) {
     throw new Error("The product API did not return similar products.");
   }

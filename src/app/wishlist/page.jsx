@@ -8,6 +8,8 @@ export const metadata = {
   description: "View the Kurti Cove styles you have saved.",
 };
 
+export const dynamic = "force-dynamic";
+
 async function WishlistPageContent() {
   const products = await getAllProducts();
   return <WishlistContent products={products} />;
