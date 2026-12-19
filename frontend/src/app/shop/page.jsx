@@ -9,6 +9,8 @@ export const metadata = {
   description: "Shop kurtis and ethnic wear for every occasion.",
 };
 
+export const dynamic = "force-dynamic";
+
 async function ShopPageContent({ searchParams }) {
   const params = await searchParams;
   const [products, categories] = await Promise.all([

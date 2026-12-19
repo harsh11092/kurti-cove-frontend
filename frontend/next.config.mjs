@@ -9,8 +9,7 @@ const nextConfig = {
       },
     ],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: false,
   reactCompiler: true,
   turbopack: {
     rules: {
