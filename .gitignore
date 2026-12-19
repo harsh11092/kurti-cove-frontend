@@ -1,13 +1,26 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
 # Environment files and secrets
 .env*
 !.env.example
 
-# Build output and local tooling
+# Next.js
 .next/
 out/
+
+# Build output
 dist/
 .vercel/
 coverage/
+
+# Local files
+*.log
+.DS_Store
