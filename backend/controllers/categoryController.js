@@ -1,7 +1,44 @@
+
 const Category = require("../models/Category");
 
-// Get All Categories
-const getCategories = async (req, res) => {
+// ADD CATEGORY
+exports.addCategory = async (req, res) => {
+  try {
+    const { name, slug, description, image, isActive } = req.body;
+
+    if (!name || !slug) {
+      return res.status(400).json({
+        success: false,
+        message: "Category name and slug are required",
+      });
+    }
+
+    const category = await Category.create({
+      name,
+      slug,
+      description,
+      image,
+      isActive: isActive ?? true,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Category added successfully",
+      category,
+    });
+  } catch (error) {
+    res.status(error.code === 11000 ? 409 : 500).json({
+      success: false,
+      message:
+        error.code === 11000
+          ? "Category name or slug already exists"
+          : error.message,
+    });
+  }
+};
+
+// GET ALL CATEGORIES
+exports.getCategories = async (req, res) => {
   try {
     const categories = await Category.find().sort({ createdAt: -1 });
 
@@ -13,13 +50,13 @@ const getCategories = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: "Failed to fetch categories",
+      message: error.message,
     });
   }
 };
 
-// Get Single Category
-const getCategory = async (req, res) => {
+// GET SINGLE CATEGORY
+exports.getCategoryById = async (req, res) => {
   try {
     const category = await Category.findById(req.params.id);
 
@@ -37,35 +74,19 @@ const getCategory = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: "Failed to fetch category",
-    });
-  }
-};
-
-// Create Category
-const createCategory = async (req, res) => {
-  try {
-    const category = await Category.create(req.body);
-
-    res.status(201).json({
-      success: true,
-      message: "Category created successfully",
-      category,
-    });
-  } catch (error) {
-    res.status(400).json({
-      success: false,
       message: error.message,
     });
   }
 };
 
-// Update Category
-const updateCategory = async (req, res) => {
+// UPDATE CATEGORY
+exports.updateCategory = async (req, res) => {
   try {
+    const { name, slug, description, image, isActive } = req.body;
+
     const category = await Category.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      { name, slug, description, image, isActive },
       { new: true, runValidators: true }
     );
 
@@ -82,15 +103,18 @@ const updateCategory = async (req, res) => {
       category,
     });
   } catch (error) {
-    res.status(400).json({
+    res.status(error.code === 11000 ? 409 : 500).json({
       success: false,
-      message: error.message,
+      message:
+        error.code === 11000
+          ? "Category name or slug already exists"
+          : error.message,
     });
   }
 };
 
-// Delete Category
-const deleteCategory = async (req, res) => {
+// DELETE CATEGORY
+exports.deleteCategory = async (req, res) => {
   try {
     const category = await Category.findByIdAndDelete(req.params.id);
 
@@ -108,15 +132,7 @@ const deleteCategory = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: "Failed to delete category",
+      message: error.message,
     });
   }
-};
-
-module.exports = {
-  getCategories,
-  getCategory,
-  createCategory,
-  updateCategory,
-  deleteCategory,
 };

@@ -20,8 +20,8 @@ export default function AdminLayout() {
       <div
         className={`min-h-screen min-w-0 transition-all duration-300 ${
           collapsed
-            ? "ml-[82px] w-[calc(100%-82px)]"
-            : "ml-[247px] w-[calc(100%-247px)]"
+            ? "ml-20.5 w-[calc(100%-82px)]"
+            : "ml-61.75 w-[calc(100%-247px)]"
         }`}
       >
         <Header />

@@ -1,14 +1,16 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
   Plus,
   Package,
+  Boxes,
+  MoreVertical,
+  Eye,
   Pencil,
   Trash2,
-  Eye,
-  Boxes,
 } from "lucide-react";
 import { alerts } from "../../utils/alerts";
 import api from "../../api/axios";
@@ -21,13 +23,14 @@ export default function Products() {
   const [category, setCategory] = useState("All Categories");
   const [loading, setLoading] = useState(true);
 
-  // Load products from MongoDB through backend API
+  const [openMenu, setOpenMenu] = useState(null);
+  const menuRef = useRef(null);
+
   const loadProducts = async () => {
     try {
       setLoading(true);
 
       const response = await api.get("/products");
-
       const productList = response.data.products || [];
 
       setProducts(Array.isArray(productList) ? productList : []);
@@ -48,7 +51,54 @@ export default function Products() {
     loadProducts();
   }, []);
 
-  // Get category names
+  // Close dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setOpenMenu(null);
+      }
+    };
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const toggleMenu = (event, productId) => {
+    if (openMenu?.id === productId) {
+      setOpenMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    const menuWidth = 180;
+    const menuHeight = 160;
+
+    const left = Math.max(
+      12,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+    );
+
+    const showAbove = rect.bottom + menuHeight > window.innerHeight - 12;
+
+    setOpenMenu({
+      id: productId,
+      left,
+      top: showAbove ? rect.top - menuHeight : rect.bottom + 6,
+    });
+  };
+
   const categories = useMemo(() => {
     const names = products
       .map((product) =>
@@ -61,7 +111,6 @@ export default function Products() {
     return ["All Categories", ...new Set(names)];
   }, [products]);
 
-  // Search and category filtering
   const filteredProducts = products.filter((product) => {
     const searchText = search.toLowerCase();
 
@@ -91,6 +140,8 @@ export default function Products() {
   ).length;
 
   const handleDelete = async (id, name) => {
+    setOpenMenu(null);
+
     const result = await alerts.confirm(
       "Delete Product?",
       `Are you sure you want to delete "${name}"? This action cannot be undone.`
@@ -133,10 +184,44 @@ export default function Products() {
     }
   };
 
+  const summaryCardClass =
+    "group flex min-h-[115px] items-center gap-4 rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] p-5 shadow-sm transition-all duration-300 ease-out hover:-translate-y-2 hover:border-[#A8C78A] hover:shadow-[0_14px_30px_rgba(40,104,63,0.13)]";
+
+  const iconClass =
+    "flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition-all duration-300 group-hover:scale-110 group-hover:rotate-3";
+
   return (
     <div className="w-full space-y-6">
-      {/* Page Heading */}
-      <section className="flex flex-wrap items-center justify-between gap-4">
+      <style>{`
+        @keyframes productFadeUp {
+          from {
+            opacity: 0;
+            transform: translateY(18px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .product-entry {
+          animation: productFadeUp 0.55s ease-out both;
+        }
+
+        .product-table-row {
+          animation: productFadeUp 0.4s ease-out both;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .product-entry,
+          .product-table-row {
+            animation: none;
+          }
+        }
+      `}</style>
+
+      {/* PAGE HEADING */}
+      <section className="flex flex-wrap items-center justify-between gap-4 product-entry">
         <div>
           <h1 className="font-serif text-[30px] font-bold text-[#173F2D] md:text-[36px]">
             Products
@@ -150,18 +235,24 @@ export default function Products() {
         <button
           type="button"
           onClick={() => navigate("/products/add")}
-          className="flex items-center gap-2 rounded-full bg-[#28683F] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#1D4933] hover:shadow-md"
+          className="flex items-center gap-2 rounded-full bg-[#28683F] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1D4933] hover:shadow-md"
         >
           <Plus size={19} />
           Add Product
         </button>
       </section>
 
-      {/* Summary Cards */}
+      {/* SUMMARY CARDS */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="flex min-h-[115px] items-center gap-4 rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] p-5 shadow-sm">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E1EBD5]">
-            <Package size={26} className="text-[#315D40]" />
+        <div
+          className={`${summaryCardClass} product-entry`}
+          style={{ animationDelay: "0ms" }}
+        >
+          <div className={`${iconClass} bg-[#E1EBD5]`}>
+            <Package
+              size={26}
+              className="text-[#315D40] transition-transform duration-300 group-hover:scale-110"
+            />
           </div>
 
           <div>
@@ -172,9 +263,15 @@ export default function Products() {
           </div>
         </div>
 
-        <div className="flex min-h-[115px] items-center gap-4 rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] p-5 shadow-sm">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#E1EBD5]">
-            <Boxes size={26} className="text-[#315D40]" />
+        <div
+          className={`${summaryCardClass} product-entry`}
+          style={{ animationDelay: "100ms" }}
+        >
+          <div className={`${iconClass} bg-[#E1EBD5]`}>
+            <Boxes
+              size={26}
+              className="text-[#315D40] transition-transform duration-300 group-hover:scale-110"
+            />
           </div>
 
           <div>
@@ -185,9 +282,15 @@ export default function Products() {
           </div>
         </div>
 
-        <div className="flex min-h-[115px] items-center gap-4 rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] p-5 shadow-sm">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FCE9C9]">
-            <Package size={26} className="text-[#A66516]" />
+        <div
+          className={`${summaryCardClass} product-entry`}
+          style={{ animationDelay: "200ms" }}
+        >
+          <div className={`${iconClass} bg-[#FCE9C9]`}>
+            <Package
+              size={26}
+              className="text-[#A66516] transition-transform duration-300 group-hover:scale-110"
+            />
           </div>
 
           <div>
@@ -199,8 +302,8 @@ export default function Products() {
         </div>
       </section>
 
-      {/* Products Table */}
-      <section className="overflow-hidden rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] shadow-sm">
+      {/* PRODUCTS TABLE */}
+      <section className="overflow-hidden rounded-2xl border border-[#E6E3D5] bg-[#FFFEF8] shadow-sm product-entry">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE8DE] p-5">
           <div>
             <h2 className="text-xl font-bold text-[#263B2D]">
@@ -231,7 +334,7 @@ export default function Products() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-full border border-[#E5E3D5] bg-[#FAF9F1] px-4 py-2.5 text-sm text-[#263B2D] outline-none focus:border-[#789B61]"
+              className="rounded-full border border-[#E5E3D5] bg-[#FAF9F1] px-4 py-2.5 text-sm text-[#263B2D] outline-none transition focus:border-[#789B61]"
             >
               {categories.map((item) => (
                 <option key={item} value={item}>
@@ -257,7 +360,7 @@ export default function Products() {
 
             <tbody>
               {!loading &&
-                filteredProducts.map((product) => {
+                filteredProducts.map((product, index) => {
                   const productId = product._id;
                   const productImage = product.images?.[0];
 
@@ -269,16 +372,17 @@ export default function Products() {
                   return (
                     <tr
                       key={productId}
-                      className="border-b border-[#EEECE3] transition hover:bg-[#F8F8F0] last:border-0"
+                      style={{ animationDelay: `${index * 35}ms` }}
+                      className="product-table-row border-b border-[#EEECE3] transition-all duration-300 hover:bg-[#F1F5EB] last:border-0"
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E5EBD9]">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#E5EBD9] transition-all duration-300 hover:scale-105">
                             {productImage ? (
                               <img
                                 src={productImage}
                                 alt={product.name}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover transition-transform duration-300 hover:scale-110"
                               />
                             ) : (
                               <Package
@@ -325,40 +429,20 @@ export default function Products() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            title="View product"
-                            onClick={() =>
-                              navigate(`/products/${productId}`)
-                            }
-                            className="rounded-lg p-2 text-[#52785B] transition hover:bg-[#E7EEDC]"
-                          >
-                            <Eye size={17} />
-                          </button>
-
-                          <button
-                            type="button"
-                            title="Edit product"
-                            onClick={() =>
-                              navigate(`/products/${productId}/edit`)
-                            }
-                            className="rounded-lg p-2 text-[#4F8B50] transition hover:bg-[#E7EEDC]"
-                          >
-                            <Pencil size={17} />
-                          </button>
-
-                          <button
-                            type="button"
-                            title="Delete product"
-                            onClick={() =>
-                              handleDelete(productId, product.name)
-                            }
-                            className="rounded-lg p-2 text-[#C15D50] transition hover:bg-[#F8E6E2]"
-                          >
-                            <Trash2 size={17} />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          title="More actions"
+                          onClick={(event) =>
+                            toggleMenu(event, productId)
+                          }
+                          className={`rounded-lg p-2 transition-all duration-200 hover:scale-110 ${
+                            openMenu?.id === productId
+                              ? "bg-[#E7EEDC] text-[#28683F]"
+                              : "text-[#52785B] hover:bg-[#E7EEDC]"
+                          }`}
+                        >
+                          <MoreVertical size={19} />
+                        </button>
                       </td>
                     </tr>
                   );
@@ -394,6 +478,65 @@ export default function Products() {
           )}
         </div>
       </section>
+
+      {/* FLOATING ACTION DROPDOWN */}
+      {openMenu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="fixed z-[9999] w-[180px] overflow-hidden rounded-xl border border-[#E6E3D5] bg-[#FFFEF8] py-1.5 shadow-xl"
+            style={{
+              top: `${openMenu.top}px`,
+              left: `${openMenu.left}px`,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const id = openMenu.id;
+                setOpenMenu(null);
+                navigate(`/products/${id}`);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#315D40] transition hover:bg-[#E9ECDD]"
+            >
+              <Eye size={17} />
+              View Product
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const id = openMenu.id;
+                setOpenMenu(null);
+                navigate(`/products/${id}/edit`);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#4F8B50] transition hover:bg-[#E9ECDD]"
+            >
+              <Pencil size={17} />
+              Edit Product
+            </button>
+
+            <div className="mx-3 border-t border-[#EEECE3]" />
+
+            <button
+              type="button"
+              onClick={() => {
+                const product = products.find(
+                  (item) => item._id === openMenu.id
+                );
+
+                if (product) {
+                  handleDelete(product._id, product.name);
+                }
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#C15D50] transition hover:bg-[#F8E6E2]"
+            >
+              <Trash2 size={17} />
+              Delete Product
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

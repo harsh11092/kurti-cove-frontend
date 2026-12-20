@@ -1,6 +1,6 @@
-
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
@@ -10,21 +10,22 @@ const passwordRoutes = require("./routes/passwordRoutes");
 const productRoutes = require("./routes/productRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const adminAccountRoutes = require("./routes/adminAccountRoutes");
+const registrationRoutes = require("./routes/registrationRoutes");
 
 const app = express();
 
-// Check route imports
-console.log("\n========== ROUTE CHECK ==========");
-console.log("authRoutes:", typeof authRoutes);
-console.log("passwordRoutes:", typeof passwordRoutes);
-console.log("productRoutes:", typeof productRoutes);
-console.log("categoryRoutes:", typeof categoryRoutes);
-console.log("orderRoutes:", typeof orderRoutes);
-console.log("=================================\n");
-
 // Middleware
 app.use(cors());
-app.use(express.json());
+
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
+// Serve uploaded profile images
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"))
+);
 
 // Health Check
 app.get("/", (req, res) => {
@@ -34,22 +35,16 @@ app.get("/", (req, res) => {
   });
 });
 
-// Validate and register routes
-const registerRoute = (path, route) => {
-  if (typeof route !== "function") {
-    throw new Error(
-      `Invalid route import for ${path}. Expected an Express Router function.`
-    );
-  }
+// Register API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/password", passwordRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/admin-accounts", adminAccountRoutes);
 
-  app.use(path, route);
-};
-
-registerRoute("/api/auth", authRoutes);
-registerRoute("/api/password", passwordRoutes);
-registerRoute("/api/products", productRoutes);
-registerRoute("/api/categories", categoryRoutes);
-registerRoute("/api/orders", orderRoutes);
+// New User Registration
+app.use("/api/registration", registrationRoutes);
 
 // Server
 const PORT = process.env.PORT || 5000;
@@ -66,5 +61,4 @@ const startServer = async () => {
     process.exit(1);
   }
 };
-
 startServer();

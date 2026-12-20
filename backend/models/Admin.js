@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
@@ -24,15 +23,26 @@ const adminSchema = new mongoose.Schema(
       minlength: 6,
     },
 
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    profileImage: {
+      type: String,
+      default: "",
+    },
+
     role: {
       type: String,
-      default: "admin",
+      enum: ["super_admin", "admin", "staff"],
+      default: "staff",
     },
   },
   { timestamps: true }
 );
 
-// Hash password before saving a new or changed password
 adminSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
 
