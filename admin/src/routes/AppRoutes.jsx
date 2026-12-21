@@ -21,7 +21,16 @@ import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
 import PendingRequests from "../pages/registrations/PendingRequests";
 
-// Get token from both storage locations
+import Settings from "../pages/settings/Settings";
+import SecuritySettings from "../pages/settings/SecuritySettings";
+import StoreSettings from "../pages/settings/StoreSettings";
+import NotificationSettings from "../pages/settings/NotificationSettings";
+import Customers from "../pages/customers/Customers";
+import Inventory from "../pages/inventory/Inventory";
+import Coupons from "../pages/coupons/Coupons";
+import Reports from "../pages/reports/Reports";
+
+
 const getAdminToken = () => {
   return (
     localStorage.getItem("adminToken") ||
@@ -29,14 +38,34 @@ const getAdminToken = () => {
   );
 };
 
-// Protect admin routes
+const getAdminData = () => {
+  try {
+    return JSON.parse(
+      localStorage.getItem("adminData") ||
+      sessionStorage.getItem("adminData") ||
+      "null"
+    );
+  } catch {
+    return null;
+  }
+};
+
 function ProtectedRoute() {
   const token = getAdminToken();
 
   return token ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
-// Prevent logged-in admin from opening login page
+function SuperAdminRoute() {
+  const admin = getAdminData();
+
+  if (admin?.role !== "super_admin") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Outlet />;
+}
+
 function PublicRoute() {
   const token = getAdminToken();
 
@@ -46,7 +75,6 @@ function PublicRoute() {
 export default function AppRoutes() {
   return (
     <Routes>
-
       {/* AUTH ROUTES */}
       <Route path="/login" element={<PublicRoute />} />
       <Route path="/register" element={<Register />} />
@@ -77,17 +105,54 @@ export default function AppRoutes() {
           {/* ORDERS */}
           <Route path="/orders" element={<Order />} />
 
+          {/* INVENTORY */}
+          <Route path="/inventory" element={<Inventory />} />
+
           {/* PROFILE */}
           <Route path="/profile" element={<Profile />} />
 
-          {/* REGISTRATION REQUESTS */} 
-          <Route path="/registrations/pending" element={<PendingRequests />} />
+          {/* SUPER ADMIN ONLY */}
+          <Route element={<SuperAdminRoute />}>
+            <Route
+              path="/user-management"
+              element={<PendingRequests />}
+            />
+
+            <Route
+              path="/registrations/pending"
+              element={<Navigate to="/user-management" replace />}
+            />
+          </Route>
+
+          {/* SETTINGS */}
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/profile" element={<Profile />} />
+          <Route
+            path="/settings/security"
+            element={<SecuritySettings />}
+          />
+          <Route
+            path="/settings/store"
+            element={<StoreSettings />}
+          />
+          <Route
+            path="/settings/notifications"
+            element={<NotificationSettings />}
+          />
+
+          {/* CUSTOMERS */}
+          <Route path="/customers" element={<Customers />} />
+
+          {/* COUPONS */}
+          <Route path="/coupons" element={<Coupons />} />
+
+          {/* REPORTS */}
+          <Route path="/reports" element={<Reports />} />
 
         </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
-
     </Routes>
   );
 }

@@ -5,38 +5,50 @@ const {
   loginAdmin,
   updateAdminProfile,
   createFirstSuperAdmin,
+  changeAdminPassword,
+  getNotificationSettings,
+  updateNotificationSettings,
 } = require("../controllers/authController");
 
 const { protect } = require("../middleware/authMiddleware");
 const upload = require("../middleware/uploadMiddleware");
 
-// First Super Admin Setup
+// SUPER ADMIN SETUP
 router.post("/setup-super-admin", createFirstSuperAdmin);
 
-// Admin Login
+// ADMIN LOGIN
 router.post("/login", loginAdmin);
 
-// Get Logged-in Admin
+// GET LOGGED-IN ADMIN
 router.get("/me", protect, (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     admin: {
-      id: req.admin._id,
+      _id: req.admin._id,
       name: req.admin.name,
       email: req.admin.email,
       phone: req.admin.phone,
-      role: req.admin.role,
       profileImage: req.admin.profileImage,
+      role: req.admin.role,
     },
   });
 });
 
-// Update Admin Profile with Profile Image
+// UPDATE ADMIN PROFILE
 router.put(
   "/profile",
   protect,
   upload.single("profileImage"),
   updateAdminProfile
 );
+
+// CHANGE PASSWORD
+router.put("/change-password", protect, changeAdminPassword);
+
+// GET NOTIFICATION SETTINGS
+router.get("/notifications", protect, getNotificationSettings);
+
+// UPDATE NOTIFICATION SETTINGS
+router.put("/notifications", protect, updateNotificationSettings);
 
 module.exports = router;

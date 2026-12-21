@@ -3,6 +3,7 @@ const router = express.Router();
 
 const {
   getOrders,
+  getOrderStats,
   getOrder,
   updateOrder,
   deleteOrder,
@@ -10,8 +11,11 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-// Protected admin routes
 router.get("/", protect, getOrders);
+
+// Stats route must be before /:id
+router.get("/stats", protect, getOrderStats);
+
 router.get("/:id", protect, getOrder);
 router.put("/:id", protect, updateOrder);
 router.delete("/:id", protect, deleteOrder);

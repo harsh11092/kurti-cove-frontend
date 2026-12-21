@@ -6,27 +6,35 @@ const orderSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim: true,
     },
+
     customer: {
       name: {
         type: String,
         required: true,
+        trim: true,
       },
       email: {
         type: String,
         required: true,
+        lowercase: true,
+        trim: true,
       },
       phone: {
         type: String,
         required: true,
+        trim: true,
       },
     },
+
     shippingAddress: {
       address: { type: String, required: true },
       city: { type: String, required: true },
       state: { type: String, required: true },
       pincode: { type: String, required: true },
     },
+
     items: [
       {
         product: {
@@ -41,27 +49,33 @@ const orderSchema = new mongoose.Schema(
         image: { type: String, default: "" },
       },
     ],
+
     subtotal: {
       type: Number,
       required: true,
     },
+
     shippingCharge: {
       type: Number,
       default: 0,
     },
+
     totalAmount: {
       type: Number,
       required: true,
     },
+
     paymentMethod: {
       type: String,
       default: "COD",
     },
+
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed", "refunded"],
       default: "pending",
     },
+
     orderStatus: {
       type: String,
       enum: [
@@ -74,6 +88,54 @@ const orderSchema = new mongoose.Schema(
       ],
       default: "pending",
     },
+
+    trackingNumber: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    courierName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    cancelReason: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    statusHistory: [
+      {
+        status: {
+          type: String,
+          enum: [
+            "pending",
+            "confirmed",
+            "processing",
+            "shipped",
+            "delivered",
+            "cancelled",
+          ],
+          required: true,
+        },
+        changedBy: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Admin",
+          default: null,
+        },
+        note: {
+          type: String,
+          default: "",
+        },
+        changedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
   { timestamps: true }
 );

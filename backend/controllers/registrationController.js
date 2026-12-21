@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 
@@ -31,12 +32,14 @@ const checkSuperAdmin = (req, res) => {
 const createAndSendOTP = async (email) => {
   const existingOTP = await RegistrationOTP.findOne({ email });
 
-  // Allow only one OTP email per 60 seconds
   if (
     existingOTP &&
+    existingOTP.createdAt &&
     Date.now() - new Date(existingOTP.createdAt).getTime() < 60000
   ) {
-    throw new Error("Please wait 60 seconds before requesting another OTP.");
+    throw new Error(
+      "Please wait 60 seconds before requesting another OTP."
+    );
   }
 
   const otp = crypto.randomInt(100000, 1000000).toString();
@@ -83,14 +86,17 @@ const submitRegistrationRequest = async (req, res) => {
       });
     }
 
-    if (typeof password !== "string" || password.length < 6) {
+    if (
+      typeof password !== "string" ||
+      password.length < 6
+    ) {
       return res.status(400).json({
         success: false,
         message: "Password must be at least 6 characters",
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
 
     const existingAdmin = await Admin.findOne({
       email: normalizedEmail,
@@ -111,12 +117,13 @@ const submitRegistrationRequest = async (req, res) => {
     if (existingRequest) {
       return res.status(409).json({
         success: false,
-        message: "A registration request already exists. Please request or verify your OTP.",
+        message:
+          "A registration request already exists. Please verify your OTP.",
       });
     }
 
     const registrationRequest = await RegistrationRequest.create({
-      name: name.trim(),
+      name: String(name).trim(),
       email: normalizedEmail,
       passwordHash: password,
       phone: phone || "",
@@ -126,12 +133,12 @@ const submitRegistrationRequest = async (req, res) => {
       emailVerified: false,
     });
 
-    // Send OTP after creating the registration request
     await createAndSendOTP(normalizedEmail);
 
     return res.status(201).json({
       success: true,
-      message: "Registration submitted. Please check your email for the verification OTP.",
+      message:
+        "Registration submitted. Please check your email for the verification OTP.",
       requestId: registrationRequest._id,
       status: "verification_required",
     });
@@ -140,7 +147,8 @@ const submitRegistrationRequest = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: error.message || "Unable to submit registration request",
+      message:
+        error.message || "Unable to submit registration request",
     });
   }
 };
@@ -160,7 +168,7 @@ const resendRegistrationOTP = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
 
     const request = await RegistrationRequest.findOne({
       email: normalizedEmail,
@@ -206,7 +214,7 @@ const verifyRegistrationOTP = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
 
     if (!/^\d{6}$/.test(String(otp))) {
       return res.status(400).json({
@@ -247,7 +255,9 @@ const verifyRegistrationOTP = async (req, res) => {
     }
 
     if (new Date() > otpRecord.expiresAt) {
-      await RegistrationOTP.deleteOne({ _id: otpRecord._id });
+      await RegistrationOTP.deleteOne({
+        _id: otpRecord._id,
+      });
 
       return res.status(400).json({
         success: false,
@@ -256,11 +266,14 @@ const verifyRegistrationOTP = async (req, res) => {
     }
 
     if (otpRecord.attempts >= 5) {
-      await RegistrationOTP.deleteOne({ _id: otpRecord._id });
+      await RegistrationOTP.deleteOne({
+        _id: otpRecord._id,
+      });
 
       return res.status(429).json({
         success: false,
-        message: "Maximum OTP attempts reached. Please request a new OTP.",
+        message:
+          "Maximum OTP attempts reached. Please request a new OTP.",
       });
     }
 
@@ -286,7 +299,6 @@ const verifyRegistrationOTP = async (req, res) => {
       });
     }
 
-    // Mark email as verified
     request.emailVerified = true;
     await request.save();
 
@@ -295,7 +307,8 @@ const verifyRegistrationOTP = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Email verified successfully. Your registration is now awaiting Super Admin approval.",
+      message:
+        "Email verified successfully. Your registration is now awaiting Super Admin approval.",
     });
   } catch (error) {
     console.error("OTP Verification Error:", error);
@@ -308,7 +321,7 @@ const verifyRegistrationOTP = async (req, res) => {
 };
 
 // ======================================
-// 4. GET ALL VERIFIED PENDING REQUESTS
+// 4. GET VERIFIED PENDING REQUESTS
 // ======================================
 
 const getPendingRequests = async (req, res) => {
@@ -342,11 +355,16 @@ const getPendingRequests = async (req, res) => {
 // ======================================
 
 const approveRegistrationRequest = async (req, res) => {
+  let insertedAdminId = null;
+
   try {
     if (!checkSuperAdmin(req, res)) return;
 
     const { id } = req.params;
-    const { role } = req.body;
+
+    const role = String(req.body?.role || "")
+      .trim()
+      .toLowerCase();
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -355,10 +373,10 @@ const approveRegistrationRequest = async (req, res) => {
       });
     }
 
-    if (!["admin", "staff"].includes(role)) {
+    if (!["admin", "manager"].includes(role)) {
       return res.status(400).json({
         success: false,
-        message: "Please select a valid role: admin or staff",
+        message: "Please select Admin or Manager.",
       });
     }
 
@@ -375,8 +393,12 @@ const approveRegistrationRequest = async (req, res) => {
       });
     }
 
+    const normalizedEmail = String(request.email)
+      .trim()
+      .toLowerCase();
+
     const existingAdmin = await Admin.findOne({
-      email: request.email,
+      email: normalizedEmail,
     });
 
     if (existingAdmin) {
@@ -386,19 +408,36 @@ const approveRegistrationRequest = async (req, res) => {
       });
     }
 
+    if (!request.passwordHash) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Registration password is missing. The request cannot be approved.",
+      });
+    }
+
     const now = new Date();
 
-    // Copy the already-hashed password without hashing it again
+    // Password is already hashed in RegistrationRequest.
+    // Direct insert prevents double hashing.
     const result = await Admin.collection.insertOne({
       name: request.name,
-      email: request.email,
+      email: normalizedEmail,
       password: request.passwordHash,
       phone: request.phone || "",
       profileImage: "",
       role,
+
+      // Account management fields
+      isActive: true,
+      deactivatedAt: null,
+      deactivatedBy: null,
+
       createdAt: now,
       updatedAt: now,
     });
+
+    insertedAdminId = result.insertedId;
 
     request.status = "approved";
     request.assignedRole = role;
@@ -408,21 +447,39 @@ const approveRegistrationRequest = async (req, res) => {
     await request.save();
 
     await RegistrationOTP.deleteOne({
-      email: request.email,
+      email: normalizedEmail,
     });
 
     return res.status(200).json({
       success: true,
       message: "Registration request approved successfully",
-      adminId: result.insertedId,
+      adminId: insertedAdminId,
       assignedRole: role,
     });
   } catch (error) {
     console.error("Approval Error:", error);
 
+    if (insertedAdminId) {
+      try {
+        await Admin.collection.deleteOne({
+          _id: insertedAdminId,
+        });
+      } catch (rollbackError) {
+        console.error("Approval Rollback Error:", rollbackError);
+      }
+    }
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Unable to approve registration request",
+      message:
+        error.message || "Unable to approve registration request",
     });
   }
 };

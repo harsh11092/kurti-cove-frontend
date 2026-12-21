@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from "react";
 import {
   User,
@@ -8,7 +7,9 @@ import {
   Save,
   Trash2,
   ImagePlus,
+  ArrowLeft,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import api from "../api/axios";
 
@@ -22,6 +23,7 @@ const getImageUrl = (image) => {
 };
 
 const Profile = () => {
+  const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
   const [profile, setProfile] = useState({
@@ -61,6 +63,7 @@ const Profile = () => {
         sessionStorage.setItem("adminData", JSON.stringify(storedAdmin));
       } catch (error) {
         console.error("Profile loading error:", error);
+
         Swal.fire(
           "Error!",
           error.response?.data?.message || "Unable to load profile.",
@@ -139,6 +142,7 @@ const Profile = () => {
       setSaving(true);
 
       const formData = new FormData();
+
       formData.append("name", profile.name);
       formData.append("email", profile.email);
       formData.append("phone", profile.phone);
@@ -152,7 +156,6 @@ const Profile = () => {
       }
 
       const response = await api.put("/auth/profile", formData);
-
       const admin = response.data.admin;
 
       const updatedAdmin = {
@@ -206,18 +209,37 @@ const Profile = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+
+      {/* BACK TO SETTINGS */}
+      <button
+        type="button"
+        onClick={() => navigate("/settings")}
+        className="mb-6 flex items-center gap-2 text-sm font-semibold text-[#1D4933] hover:text-green-700"
+      >
+        <ArrowLeft size={19} />
+        Back to Settings
+      </button>
+
+      {/* PAGE HEADING */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">My Profile</h1>
+        <h1 className="text-2xl font-bold text-gray-800">
+          My Profile
+        </h1>
+
         <p className="mt-1 text-sm text-gray-500">
           Manage your admin account information
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+
+        {/* PROFILE PHOTO CARD */}
         <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
           <div className="flex flex-col items-center">
+
             <div className="relative">
               <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-green-100 bg-green-50">
+
                 {photo ? (
                   <img
                     src={photo}
@@ -228,6 +250,7 @@ const Profile = () => {
                 ) : (
                   <User size={65} className="text-green-700" />
                 )}
+
               </div>
 
               <button
@@ -251,7 +274,9 @@ const Profile = () => {
               {profile.name}
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">{profile.role}</p>
+            <p className="mt-1 text-sm text-gray-500">
+              {profile.role}
+            </p>
 
             <button
               type="button"
@@ -276,21 +301,31 @@ const Profile = () => {
             <p className="mt-3 text-xs text-gray-400">
               JPG, PNG or WEBP · Maximum 5MB
             </p>
+
           </div>
         </div>
 
+        {/* PERSONAL INFORMATION */}
         <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm lg:col-span-2">
+
           <h2 className="mb-6 text-lg font-semibold text-gray-800">
             Personal Information
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-5">
+
+            {/* NAME */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Full Name
               </label>
+
               <div className="relative">
-                <User className="absolute left-3 top-3 text-gray-400" size={18} />
+                <User
+                  className="absolute left-3 top-3 text-gray-400"
+                  size={18}
+                />
+
                 <input
                   type="text"
                   name="name"
@@ -302,12 +337,18 @@ const Profile = () => {
               </div>
             </div>
 
+            {/* EMAIL */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Email Address
               </label>
+
               <div className="relative">
-                <Mail className="absolute left-3 top-3 text-gray-400" size={18} />
+                <Mail
+                  className="absolute left-3 top-3 text-gray-400"
+                  size={18}
+                />
+
                 <input
                   type="email"
                   name="email"
@@ -319,12 +360,18 @@ const Profile = () => {
               </div>
             </div>
 
+            {/* PHONE */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Phone Number
               </label>
+
               <div className="relative">
-                <Phone className="absolute left-3 top-3 text-gray-400" size={18} />
+                <Phone
+                  className="absolute left-3 top-3 text-gray-400"
+                  size={18}
+                />
+
                 <input
                   type="tel"
                   name="phone"
@@ -336,6 +383,7 @@ const Profile = () => {
               </div>
             </div>
 
+            {/* SAVE BUTTON */}
             <div className="border-t border-gray-100 pt-5">
               <button
                 type="submit"
@@ -346,6 +394,7 @@ const Profile = () => {
                 {saving ? "Saving..." : "Save Changes"}
               </button>
             </div>
+
           </form>
         </div>
       </div>

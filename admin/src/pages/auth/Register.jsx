@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -13,11 +12,10 @@ import {
   Leaf,
   ShieldCheck,
   Sparkles,
-  CheckCircle2,
-  KeyRound,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import api from "../../api/axios";
+import OtpVerificationCard from "./OtpVerificationCard";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -30,23 +28,22 @@ export default function Register() {
     confirmPassword: "",
   });
 
-  const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [verifying, setVerifying] = useState(false);
 
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
   };
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
+  const handleRegister = async (event) => {
+    event.preventDefault();
 
     if (form.password.length < 6) {
       return Swal.fire({
@@ -82,7 +79,9 @@ export default function Register() {
         await Swal.fire({
           icon: "success",
           title: "OTP Sent!",
-          text: response.data.message,
+          text:
+            response.data.message ||
+            "A verification code has been sent to your email.",
           confirmButtonColor: "#28633F",
         });
       }
@@ -100,98 +99,30 @@ export default function Register() {
     }
   };
 
-  const handleVerifyOTP = async (e) => {
-    e.preventDefault();
+  const handleContinue = async () => {
+    await Swal.fire({
+      icon: "success",
+      title: "Email Verified!",
+      text: "Your registration is now waiting for Super Admin approval.",
+      confirmButtonColor: "#28633F",
+    });
 
-    if (!/^\d{6}$/.test(otp)) {
-      return Swal.fire({
-        icon: "warning",
-        title: "Invalid OTP",
-        text: "Please enter the 6-digit OTP sent to your email.",
-        confirmButtonColor: "#28633F",
-      });
-    }
-
-    try {
-      setVerifying(true);
-
-      const response = await api.post("/registration/verify-otp", {
-        email: form.email.trim().toLowerCase(),
-        otp,
-      });
-
-      if (response.data.success) {
-        await Swal.fire({
-          icon: "success",
-          title: "Email Verified!",
-          text: "Your registration is now waiting for Super Admin approval.",
-          confirmButtonColor: "#28633F",
-        });
-
-        navigate("/login", { replace: true });
-      }
-    } catch (error) {
-      Swal.fire({
-        icon: "error",
-        title: "Verification Failed",
-        text:
-          error.response?.data?.message ||
-          "Unable to verify OTP.",
-        confirmButtonColor: "#28633F",
-      });
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  const handleResendOTP = async () => {
-    try {
-      setResending(true);
-
-      const response = await api.post("/registration/resend-otp", {
-        email: form.email.trim().toLowerCase(),
-      });
-
-      if (response.data.success) {
-        setOtp("");
-
-        Swal.fire({
-          icon: "success",
-          title: "New OTP Sent!",
-          text: response.data.message,
-          confirmButtonColor: "#28633F",
-        });
-      }
-    } catch (error) {
-      Swal.fire({
-        icon: "error",
-        title: "Unable to Resend OTP",
-        text:
-          error.response?.data?.message ||
-          "Please try again later.",
-        confirmButtonColor: "#28633F",
-      });
-    } finally {
-      setResending(false);
-    }
+    navigate("/login", { replace: true });
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F3E9] p-3 sm:p-6 lg:p-10 flex items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center bg-[#F5F3E9] p-3 sm:p-6 lg:p-10">
+      <div className="grid min-h-[680px] w-full max-w-[1250px] overflow-hidden rounded-[30px] bg-white shadow-[0_20px_70px_rgba(25,76,53,0.12)] lg:grid-cols-2">
 
-      <div className="w-full max-w-[1250px] min-h-[680px] bg-white rounded-[30px] shadow-[0_20px_70px_rgba(25,76,53,0.12)] overflow-hidden grid lg:grid-cols-2">
+        {/* LEFT SECTION */}
 
-        {/* LEFT REGISTRATION SECTION */}
-
-        <div className="relative flex flex-col justify-center px-7 py-12 sm:px-14 lg:px-16 bg-[#FFFEFA]">
-
-          <div className="absolute top-0 left-0 w-40 h-40 bg-[#EAF1E3] rounded-full blur-3xl opacity-60" />
+        <div className="relative flex flex-col justify-center bg-[#FFFEFA] px-7 py-12 sm:px-14 lg:px-16">
+          <div className="absolute left-0 top-0 h-40 w-40 rounded-full bg-[#EAF1E3] opacity-60 blur-3xl" />
 
           {/* LOGO */}
 
-          <div className="relative flex items-center gap-3 mb-8">
-
-            <div className="w-12 h-12 rounded-xl bg-[#194C35] flex items-center justify-center">
+          <div className="relative mb-8 flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#194C35]">
               <Shirt className="text-white" size={25} />
             </div>
 
@@ -204,42 +135,48 @@ export default function Register() {
                 ADMINISTRATION
               </p>
             </div>
-
           </div>
 
           {/* HEADING */}
 
           <div className="relative mb-7">
-
-            <div className="flex items-center gap-2 text-[#59815B] text-sm font-medium mb-3">
+            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-[#59815B]">
               <Leaf size={17} />
-              Join our workspace
+              {otpSent ? "Secure email verification" : "Join our workspace"}
             </div>
 
-            <h2 className="font-serif text-4xl sm:text-5xl font-bold text-[#194C35] leading-tight">
-              Create Your
-              <br />
-              <span className="text-[#71956C]">
-                Account!
-              </span>
+            <h2 className="font-serif text-4xl font-bold leading-tight text-[#194C35] sm:text-5xl">
+              {otpSent ? (
+                <>
+                  Verify Your
+                  <br />
+                  <span className="text-[#71956C]">Email!</span>
+                </>
+              ) : (
+                <>
+                  Create Your
+                  <br />
+                  <span className="text-[#71956C]">Account!</span>
+                </>
+              )}
             </h2>
 
-            <p className="text-[#898D81] mt-3 text-sm leading-6">
-              Register your account and become part of the Kurti Cover team.
+            <p className="mt-3 text-sm leading-6 text-[#898D81]">
+              {otpSent
+                ? "Verify your email address to continue your registration."
+                : "Register your account and become part of the Kurti Cover team."}
             </p>
-
           </div>
 
-          {/* REGISTRATION FORM */}
+          {/* REGISTRATION FORM OR OTP CARD */}
 
           {!otpSent ? (
-
             <form onSubmit={handleRegister} className="relative space-y-4">
 
               {/* NAME */}
 
               <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
+                <label className="mb-2 block text-sm font-semibold text-[#354A39]">
                   Full Name
                 </label>
 
@@ -257,7 +194,7 @@ export default function Register() {
                     placeholder="Enter your full name"
                     required
                     autoComplete="name"
-                    className="w-full h-[50px] pl-12 pr-4 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
+                    className="h-[50px] w-full rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] pl-12 pr-4 text-[#263D2D] outline-none transition-all focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10"
                   />
                 </div>
               </div>
@@ -265,7 +202,7 @@ export default function Register() {
               {/* EMAIL */}
 
               <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
+                <label className="mb-2 block text-sm font-semibold text-[#354A39]">
                   Email Address
                 </label>
 
@@ -283,7 +220,7 @@ export default function Register() {
                     placeholder="Enter your email"
                     required
                     autoComplete="email"
-                    className="w-full h-[50px] pl-12 pr-4 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
+                    className="h-[50px] w-full rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] pl-12 pr-4 text-[#263D2D] outline-none transition-all focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10"
                   />
                 </div>
               </div>
@@ -291,7 +228,7 @@ export default function Register() {
               {/* PHONE */}
 
               <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
+                <label className="mb-2 block text-sm font-semibold text-[#354A39]">
                   Phone Number
                 </label>
 
@@ -308,7 +245,7 @@ export default function Register() {
                     onChange={handleChange}
                     placeholder="Enter your phone number"
                     autoComplete="tel"
-                    className="w-full h-[50px] pl-12 pr-4 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
+                    className="h-[50px] w-full rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] pl-12 pr-4 text-[#263D2D] outline-none transition-all focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10"
                   />
                 </div>
               </div>
@@ -316,7 +253,7 @@ export default function Register() {
               {/* PASSWORD */}
 
               <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
+                <label className="mb-2 block text-sm font-semibold text-[#354A39]">
                   Password
                 </label>
 
@@ -334,12 +271,12 @@ export default function Register() {
                     placeholder="Create password"
                     required
                     autoComplete="new-password"
-                    className="w-full h-[50px] pl-12 pr-12 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
+                    className="h-[50px] w-full rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] pl-12 pr-12 text-[#263D2D] outline-none transition-all focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => setShowPassword((previous) => !previous)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-[#82937D]"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -350,7 +287,7 @@ export default function Register() {
               {/* CONFIRM PASSWORD */}
 
               <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
+                <label className="mb-2 block text-sm font-semibold text-[#354A39]">
                   Confirm Password
                 </label>
 
@@ -368,111 +305,49 @@ export default function Register() {
                     placeholder="Confirm your password"
                     required
                     autoComplete="new-password"
-                    className="w-full h-[50px] pl-12 pr-12 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
+                    className="h-[50px] w-full rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] pl-12 pr-12 text-[#263D2D] outline-none transition-all focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    onClick={() =>
+                      setShowConfirmPassword((previous) => !previous)
+                    }
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-[#82937D]"
                   >
-                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
               </div>
 
-              {/* CREATE ACCOUNT BUTTON */}
+              {/* CREATE ACCOUNT */}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-[54px] rounded-xl bg-[#28633F] hover:bg-[#194C35] text-white font-semibold flex items-center justify-center gap-3 shadow-lg shadow-[#194C35]/15 transition-all hover:-translate-y-0.5 disabled:opacity-60"
+                className="flex h-[54px] w-full items-center justify-center gap-3 rounded-xl bg-[#28633F] font-semibold text-white shadow-lg shadow-[#194C35]/15 transition-all hover:-translate-y-0.5 hover:bg-[#194C35] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? "Creating Account..." : "Create Account"}
 
                 {!loading && <ArrowRight size={19} />}
               </button>
-
             </form>
-
           ) : (
-
-            /* OTP VERIFICATION FORM */
-
-            <form onSubmit={handleVerifyOTP} className="relative space-y-5">
-
-              <div className="rounded-2xl bg-[#F0F5EB] border border-[#DCE8D6] p-5 text-center">
-
-                <div className="w-14 h-14 rounded-full bg-[#DCEBD5] flex items-center justify-center mx-auto mb-3">
-                  <Mail size={25} className="text-[#28633F]" />
-                </div>
-
-                <h3 className="font-serif text-xl font-bold text-[#194C35]">
-                  Verify Your Email
-                </h3>
-
-                <p className="text-sm text-[#71816D] mt-2">
-                  We sent a 6-digit OTP to
-                </p>
-
-                <p className="text-sm font-bold text-[#28633F] mt-1 break-all">
-                  {form.email}
-                </p>
-
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-[#354A39] mb-2">
-                  Enter 6-Digit OTP
-                </label>
-
-                <div className="relative">
-                  <KeyRound
-                    size={19}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#82937D]"
-                  />
-
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="Enter OTP"
-                    required
-                    className="w-full h-[58px] pl-12 pr-4 rounded-xl border border-[#DCE5D8] bg-[#FAFBF7] text-[#263D2D] text-xl tracking-[10px] font-bold outline-none focus:border-[#4E875B] focus:ring-4 focus:ring-[#4E875B]/10 transition-all"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={verifying}
-                className="w-full h-[54px] rounded-xl bg-[#28633F] hover:bg-[#194C35] text-white font-semibold flex items-center justify-center gap-3 shadow-lg transition-all disabled:opacity-60"
-              >
-                {verifying ? "Verifying..." : "Verify Email"}
-
-                {!verifying && <CheckCircle2 size={19} />}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResendOTP}
-                disabled={resending}
-                className="w-full text-sm font-semibold text-[#28633F] hover:underline disabled:opacity-60"
-              >
-                {resending ? "Sending OTP..." : "Didn't receive OTP? Resend OTP"}
-              </button>
-
-            </form>
-
+            <div className="relative flex justify-center">
+              <OtpVerificationCard
+                email={form.email.trim().toLowerCase()}
+                onContinue={handleContinue}
+              />
+            </div>
           )}
 
           {/* LOGIN LINK */}
 
-          <div className="relative mt-7 pt-5 border-t border-[#E8EBE3] text-center">
-
+          <div className="relative mt-7 border-t border-[#E8EBE3] pt-5 text-center">
             <p className="text-sm text-[#71816D]">
               Already have an account?{" "}
               <Link
@@ -483,24 +358,20 @@ export default function Register() {
               </Link>
             </p>
 
-            <div className="flex items-center justify-center gap-2 text-[#6F816B] text-xs mt-5">
+            <div className="mt-5 flex items-center justify-center gap-2 text-xs text-[#6F816B]">
               <ShieldCheck size={16} />
               Secure Registration Process
             </div>
-
           </div>
-
         </div>
 
         {/* RIGHT BRAND SHOWCASE */}
 
-        <div className="relative hidden lg:flex flex-col items-center justify-center overflow-hidden bg-[#194C35] p-12">
+        <div className="relative hidden flex-col items-center justify-center overflow-hidden bg-[#194C35] p-12 lg:flex">
+          <div className="absolute -right-28 -top-28 h-96 w-96 rounded-full bg-[#76A875]/20 blur-3xl" />
+          <div className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-[#B2C98C]/20 blur-3xl" />
 
-          <div className="absolute -top-28 -right-28 w-96 h-96 rounded-full bg-[#76A875]/20 blur-3xl" />
-
-          <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-[#B2C98C]/20 blur-3xl" />
-
-          <div className="absolute top-16 right-16 text-[#C2D5A9]/40">
+          <div className="absolute right-16 top-16 text-[#C2D5A9]/40">
             <Leaf size={100} strokeWidth={0.8} />
           </div>
 
@@ -508,31 +379,27 @@ export default function Register() {
             <Leaf size={80} strokeWidth={0.8} />
           </div>
 
-          <div className="relative z-10 text-center mb-10">
-
-            <div className="flex items-center justify-center gap-2 text-[#C6D9B5] text-xs tracking-[4px] mb-4">
+          <div className="relative z-10 mb-10 text-center">
+            <div className="mb-4 flex items-center justify-center gap-2 text-xs tracking-[4px] text-[#C6D9B5]">
               <Sparkles size={15} />
               ELEGANCE IN EVERY DETAIL
             </div>
 
-            <h2 className="font-serif text-4xl xl:text-5xl text-white font-bold leading-tight">
+            <h2 className="font-serif text-4xl font-bold leading-tight text-white xl:text-5xl">
               Be Part Of
               <br />
               Our Journey.
             </h2>
 
-            <p className="text-[#D2E0C9] mt-4 text-sm">
+            <p className="mt-4 text-sm text-[#D2E0C9]">
               Together, let's grow with elegance.
             </p>
-
           </div>
 
           <div className="relative z-10 w-full max-w-[430px]">
-
-            <div className="bg-[#F8F7ED] rounded-[26px] p-7 shadow-2xl rotate-[-2deg]">
-
-              <div className="flex items-center gap-3 mb-7">
-                <div className="w-12 h-12 rounded-full bg-[#E2EBD9] flex items-center justify-center">
+            <div className="rotate-[-2deg] rounded-[26px] bg-[#F8F7ED] p-7 shadow-2xl">
+              <div className="mb-7 flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E2EBD9]">
                   <Shirt size={23} className="text-[#47784C]" />
                 </div>
 
@@ -541,14 +408,13 @@ export default function Register() {
                     KURTI COVER
                   </p>
 
-                  <h3 className="font-serif text-xl text-[#194C35] font-bold">
+                  <h3 className="font-serif text-xl font-bold text-[#194C35]">
                     Team Registration
                   </h3>
                 </div>
               </div>
 
               <div className="space-y-5">
-
                 {[
                   "Create your account",
                   "Verify your email address",
@@ -556,42 +422,35 @@ export default function Register() {
                   "Access your dashboard",
                 ].map((item, index) => (
                   <div key={item} className="flex items-center gap-4">
-
-                    <div className="w-9 h-9 shrink-0 rounded-full bg-[#E2EBD9] flex items-center justify-center text-[#28633F] font-bold text-sm">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E2EBD9] text-sm font-bold text-[#28633F]">
                       {index + 1}
                     </div>
 
                     <p className="text-sm font-semibold text-[#405B43]">
                       {item}
                     </p>
-
                   </div>
                 ))}
-
               </div>
 
-              <div className="mt-8 p-4 rounded-xl bg-[#EAF1E3] flex items-center gap-3">
-                <ShieldCheck size={24} className="text-[#28633F]" />
+              <div className="mt-8 flex items-center gap-3 rounded-xl bg-[#EAF1E3] p-4">
+                <ShieldCheck size={24} className="shrink-0 text-[#28633F]" />
 
-                <p className="text-xs text-[#526B50] leading-5">
-                  Your account is protected by email verification and administrator approval.
+                <p className="text-xs leading-5 text-[#526B50]">
+                  Your account is protected by email verification and
+                  administrator approval.
                 </p>
               </div>
-
             </div>
-
           </div>
 
           <div className="relative z-10 mt-14 text-center">
-            <p className="font-serif italic text-[#C6D9B5] text-lg">
+            <p className="font-serif text-lg italic text-[#C6D9B5]">
               Grow Your Business With Style
             </p>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 }

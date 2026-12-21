@@ -1,5 +1,17 @@
+
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+
+const notificationSettingsSchema = new mongoose.Schema(
+  {
+    orderNotifications: { type: Boolean, default: true },
+    customerNotifications: { type: Boolean, default: true },
+    lowStockAlerts: { type: Boolean, default: true },
+    emailNotifications: { type: Boolean, default: true },
+    soundNotifications: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
 
 const adminSchema = new mongoose.Schema(
   {
@@ -36,8 +48,29 @@ const adminSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["super_admin", "admin", "staff"],
-      default: "staff",
+      enum: ["super_admin", "admin", "manager"],
+      default: "admin",
+    },
+
+    notificationSettings: {
+      type: notificationSettingsSchema,
+      default: () => ({}),
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+
+    deactivatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    deactivatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
     },
   },
   { timestamps: true }

@@ -1,8 +1,9 @@
+
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
 
 // ======================================
-// VERIFY LOGIN TOKEN
+// VERIFY LOGIN TOKEN + ACTIVE ACCOUNT
 // ======================================
 
 const protect = async (req, res, next) => {
@@ -28,14 +29,21 @@ const protect = async (req, res, next) => {
       process.env.JWT_SECRET
     );
 
-    const admin = await Admin.findById(
-      decoded.id
-    ).select("-password");
+    const admin = await Admin.findById(decoded.id)
+      .select("-password");
 
     if (!admin) {
       return res.status(401).json({
         success: false,
         message: "Admin account not found.",
+      });
+    }
+
+    // Block deactivated accounts, including old tokens
+    if (admin.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated. Contact Super Admin.",
       });
     }
 
