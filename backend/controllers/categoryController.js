@@ -1,5 +1,39 @@
 
 const Category = require("../models/Category");
+const cloudinary = require("../config/cloudinary");
+
+// Upload image buffer to Cloudinary
+const uploadToCloudinary = (fileBuffer) => {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "kurti-cover/categories",
+        resource_type: "image",
+      },
+      (error, result) => {
+        if (error) {
+          console.error("Cloudinary upload error:", error);
+          return reject(error);
+        }
+
+        if (!result || !result.secure_url) {
+          return reject(new Error("Cloudinary did not return an image URL"));
+        }
+
+        console.log("Category image uploaded:", result.secure_url);
+        resolve(result.secure_url);
+      }
+    );
+
+    stream.end(fileBuffer);
+  });
+};
+
+// Convert FormData boolean strings
+const parseBoolean = (value) => {
+  if (value === undefined) return undefined;
+  return value === true || value === "true";
+};
 
 // ADD CATEGORY
 exports.addCategory = async (req, res) => {
@@ -13,12 +47,19 @@ exports.addCategory = async (req, res) => {
       });
     }
 
+    let imageUrl = image || "";
+
+    // Upload selected file to Cloudinary
+    if (req.file) {
+      imageUrl = await uploadToCloudinary(req.file.buffer);
+    }
+
     const category = await Category.create({
       name,
       slug,
       description,
-      image,
-      isActive: isActive ?? true,
+      image: imageUrl,
+      isActive: parseBoolean(isActive) ?? true,
     });
 
     res.status(201).json({
@@ -27,6 +68,8 @@ exports.addCategory = async (req, res) => {
       category,
     });
   } catch (error) {
+    console.error("Add category error:", error);
+
     res.status(error.code === 11000 ? 409 : 500).json({
       success: false,
       message:
@@ -84,10 +127,30 @@ exports.updateCategory = async (req, res) => {
   try {
     const { name, slug, description, image, isActive } = req.body;
 
+    const updateData = {};
+
+    if (name !== undefined) updateData.name = name;
+    if (slug !== undefined) updateData.slug = slug;
+    if (description !== undefined) updateData.description = description;
+
+    if (isActive !== undefined) {
+      updateData.isActive = parseBoolean(isActive);
+    }
+
+    // Upload new image to Cloudinary
+    if (req.file) {
+      updateData.image = await uploadToCloudinary(req.file.buffer);
+    } else if (image !== undefined) {
+      updateData.image = image;
+    }
+
     const category = await Category.findByIdAndUpdate(
       req.params.id,
-      { name, slug, description, image, isActive },
-      { new: true, runValidators: true }
+      updateData,
+      {
+        returnDocument: "after",
+        runValidators: true,
+      }
     );
 
     if (!category) {
@@ -103,6 +166,8 @@ exports.updateCategory = async (req, res) => {
       category,
     });
   } catch (error) {
+    console.error("Update category error:", error);
+
     res.status(error.code === 11000 ? 409 : 500).json({
       success: false,
       message:

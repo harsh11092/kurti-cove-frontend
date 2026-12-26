@@ -10,10 +10,21 @@ const {
   deleteCategory,
 } = require("../controllers/categoryController");
 
-router.post("/", addCategory);
+const upload = require("../middleware/uploadMiddleware");
+
+// Add category with image upload
+router.post("/", upload.single("image"), addCategory);
+
+// Get all categories
 router.get("/", getCategories);
+
+// Get single category
 router.get("/:id", getCategoryById);
-router.put("/:id", updateCategory);
+
+// Update category with optional image upload
+router.put("/:id", upload.single("image"), updateCategory);
+
+// Delete category
 router.delete("/:id", deleteCategory);
 
 module.exports = router;

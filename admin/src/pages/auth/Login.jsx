@@ -213,6 +213,7 @@ export default function Login() {
 
                 <input
                   type="checkbox"
+                  required
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-4 h-4 accent-[#28633F] cursor-pointer"

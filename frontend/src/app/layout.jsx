@@ -1,31 +1,27 @@
-import { Geist, Geist_Mono } from "next/font/google";
-import { Suspense } from "react";
-import "./globals.css";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+import Footer from "@/components/layout/Footer";
+import "./globals.css";
+import Header from "@/components/layout/Header";
+import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 
 export const metadata = {
-  title: "KurtiCove-Wear for Every Woman",
-  description: "Kurtis, co-ords and ethnic wear for every occasion.",
+  title: "CLOTHS | Fashion Store",
+  description: "Discover your personal style with CLOTHS.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <Suspense fallback={null}>
-          <Header />
-        </Suspense>
-        {children}
-        <Suspense fallback={null}>
-          <Footer />
-        </Suspense>
+    <html lang="en">
+      <body className="bg-[#FAF7F2] text-[#1A1716] antialiased">
+        <CartProvider>
+          <WishlistProvider>
+            <Header />
+            {children}
+          </WishlistProvider>
+        </CartProvider>
+
+        <Footer />
       </body>
     </html>
   );

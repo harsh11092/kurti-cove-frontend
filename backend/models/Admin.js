@@ -62,6 +62,26 @@ const adminSchema = new mongoose.Schema(
       default: true,
     },
 
+        resetPasswordOtpHash: {
+      type: String,
+      default: null,
+    },
+
+    resetPasswordOtpExpires: {
+      type: Date,
+      default: null,
+    },
+
+    resetPasswordOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    resetPasswordOtpSentAt: {
+      type: Date,
+      default: null,
+    },
+
     deactivatedAt: {
       type: Date,
       default: null,

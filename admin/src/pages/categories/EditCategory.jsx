@@ -29,6 +29,8 @@ export default function EditCategory() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageError, setImageError] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
 
   const inputClass =
     "w-full rounded-xl border border-[#E5E3D5] bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-[#78977B]/40";
@@ -59,6 +61,8 @@ export default function EditCategory() {
           isActive: data.isActive ?? true,
         });
 
+        setImagePreview(data.image || "");
+        setImageFile(null);
         setImageError(false);
       } catch (err) {
         console.error("Category loading error:", err);
@@ -85,23 +89,26 @@ export default function EditCategory() {
     }));
 
     if (name === "image") {
+      setImagePreview(value);
+      setImageFile(null);
       setImageError(false);
     }
   };
 
-  // Computer Image Upload
+  // Select Image
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       Swal.fire({
         icon: "warning",
         title: "Invalid Image",
-        text: "Please select a valid image file.",
+        text: "Please select a JPG, PNG or WEBP image.",
         confirmButtonColor: "#315A40",
       });
+
       e.target.value = "";
       return;
     }
@@ -113,31 +120,20 @@ export default function EditCategory() {
         text: "Please select an image smaller than 2MB.",
         confirmButtonColor: "#315A40",
       });
+
       e.target.value = "";
       return;
     }
 
-    const reader = new FileReader();
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
 
-    reader.onload = () => {
-      setCategory((prev) => ({
-        ...prev,
-        image: reader.result,
-      }));
+    setCategory((prev) => ({
+      ...prev,
+      image: "",
+    }));
 
-      setImageError(false);
-    };
-
-    reader.onerror = () => {
-      Swal.fire({
-        icon: "error",
-        title: "Upload Failed",
-        text: "Unable to read this image.",
-        confirmButtonColor: "#315A40",
-      });
-    };
-
-    reader.readAsDataURL(file);
+    setImageError(false);
   };
 
   // Remove Image
@@ -147,6 +143,8 @@ export default function EditCategory() {
       image: "",
     }));
 
+    setImageFile(null);
+    setImagePreview("");
     setImageError(false);
   };
 
@@ -167,13 +165,19 @@ export default function EditCategory() {
     try {
       setSaving(true);
 
-      await api.put(`/categories/${id}`, {
-        name: category.name.trim(),
-        slug: category.slug.trim(),
-        description: category.description.trim(),
-        image: category.image.trim(),
-        isActive: category.isActive,
-      });
+      const payload = new FormData();
+
+      payload.append("name", category.name.trim());
+      payload.append("slug", category.slug.trim());
+      payload.append("description", category.description.trim());
+      payload.append("image", category.image.trim());
+      payload.append("isActive", String(category.isActive));
+
+      if (imageFile) {
+        payload.set("image", imageFile);
+      }
+
+      await api.put(`/categories/${id}`, payload);
 
       await Swal.fire({
         icon: "success",
@@ -226,7 +230,6 @@ export default function EditCategory() {
 
   return (
     <div className="space-y-6">
-
       {/* Header */}
       <div className="flex items-center gap-4">
         <button
@@ -252,10 +255,8 @@ export default function EditCategory() {
         onSubmit={handleSubmit}
         className="grid grid-cols-1 lg:grid-cols-3 gap-6"
       >
-
         {/* Category Information */}
         <div className="lg:col-span-2 bg-[#FFFEF8] rounded-2xl border border-[#E5E3D5] shadow-sm p-6 space-y-5">
-
           <div className="flex items-center gap-2">
             <Tag size={20} className="text-[#78977B]" />
 
@@ -330,11 +331,7 @@ export default function EditCategory() {
               <input
                 type="url"
                 name="image"
-                value={
-                  category.image.startsWith("data:")
-                    ? ""
-                    : category.image
-                }
+                value={category.image}
                 onChange={handleChange}
                 placeholder="https://example.com/image.jpg"
                 className={`${inputClass} pl-11`}
@@ -357,7 +354,7 @@ export default function EditCategory() {
 
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageUpload}
                 className="hidden"
               />
@@ -367,21 +364,19 @@ export default function EditCategory() {
               JPG, PNG, WEBP supported. Maximum size 2MB.
             </p>
           </div>
-
         </div>
 
         {/* Image and Status */}
         <div className="bg-[#FFFEF8] rounded-2xl border border-[#E5E3D5] shadow-sm p-6 h-fit">
-
           <h2 className="text-lg font-semibold text-[#173F2D] mb-4">
             Category Preview
           </h2>
 
-          {category.image && !imageError ? (
+          {imagePreview && !imageError ? (
             <div className="relative">
               <img
-                key={category.image}
-                src={category.image}
+                key={imagePreview}
+                src={imagePreview}
                 alt={category.name || "Category"}
                 className="w-full h-44 object-cover rounded-xl border border-[#E5E3D5]"
                 onLoad={() => setImageError(false)}
@@ -421,7 +416,6 @@ export default function EditCategory() {
             </label>
 
             <div className="grid grid-cols-2 gap-3">
-
               <button
                 type="button"
                 onClick={() =>
@@ -455,7 +449,6 @@ export default function EditCategory() {
               >
                 Inactive
               </button>
-
             </div>
           </div>
 
@@ -477,9 +470,8 @@ export default function EditCategory() {
           >
             Cancel
           </button>
-
         </div>
       </form>
     </div>
   );
-}; 
+}

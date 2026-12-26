@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -8,6 +9,9 @@ const {
   changeAdminPassword,
   getNotificationSettings,
   updateNotificationSettings,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
 } = require("../controllers/authController");
 
 const { protect } = require("../middleware/authMiddleware");
@@ -18,6 +22,15 @@ router.post("/setup-super-admin", createFirstSuperAdmin);
 
 // ADMIN LOGIN
 router.post("/login", loginAdmin);
+
+// FORGOT PASSWORD - SEND OTP
+router.post("/forgot-password", forgotPassword);
+
+// VERIFY PASSWORD RESET OTP
+router.post("/verify-reset-otp", verifyResetOtp);
+
+// RESET PASSWORD
+router.post("/reset-password", resetPassword);
 
 // GET LOGGED-IN ADMIN
 router.get("/me", protect, (req, res) => {

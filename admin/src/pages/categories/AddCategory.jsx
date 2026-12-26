@@ -59,6 +59,7 @@ export default function AddCategory() {
   const [slugEdited, setSlugEdited] = useState(false);
 
   const [imagePreview, setImagePreview] = useState("");
+  const [imageFile, setImageFile] = useState(null);
   const [imageError, setImageError] = useState(false);
 
   const handleChange = (e) => {
@@ -79,20 +80,21 @@ export default function AddCategory() {
 
     if (name === "image") {
       setImagePreview(value);
+      setImageFile(null);
       setImageError(false);
     }
   };
 
-  // Computer image upload
+  // Select image
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       alerts.warning(
         "Invalid File",
-        "Please select a valid image file."
+        "Please select a JPG, PNG or WEBP image."
       );
       e.target.value = "";
       return;
@@ -107,28 +109,13 @@ export default function AddCategory() {
       return;
     }
 
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const imageData = reader.result;
-
-      setForm((prev) => ({
-        ...prev,
-        image: imageData,
-      }));
-
-      setImagePreview(imageData);
-      setImageError(false);
-    };
-
-    reader.onerror = () => {
-      alerts.error(
-        "Upload Failed",
-        "Unable to read the selected image."
-      );
-    };
-
-    reader.readAsDataURL(file);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setForm((prev) => ({
+      ...prev,
+      image: "",
+    }));
+    setImageError(false);
   };
 
   // Remove image
@@ -138,6 +125,7 @@ export default function AddCategory() {
       image: "",
     }));
 
+    setImageFile(null);
     setImagePreview("");
     setImageError(false);
   };
@@ -164,13 +152,17 @@ export default function AddCategory() {
     setSaving(true);
 
     try {
-      const payload = {
-        name: form.name.trim(),
-        slug: generateSlug(form.slug),
-        description: form.description.trim(),
-        image: form.image.trim(),
-        isActive: form.isActive,
-      };
+      const payload = new FormData();
+
+      payload.append("name", form.name.trim());
+      payload.append("slug", generateSlug(form.slug));
+      payload.append("description", form.description.trim());
+      payload.append("image", form.image.trim());
+      payload.append("isActive", String(form.isActive));
+
+      if (imageFile) {
+        payload.set("image", imageFile);
+      }
 
       const response = await api.post("/categories", payload);
 
@@ -196,7 +188,6 @@ export default function AddCategory() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
-
       {/* HEADER */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -225,7 +216,6 @@ export default function AddCategory() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-
         {/* BASIC INFORMATION */}
         <section className="rounded-2xl border border-[#E5EADF] bg-white p-5 shadow-sm md:p-7">
           <SectionHeading
@@ -235,7 +225,6 @@ export default function AddCategory() {
           />
 
           <div className="grid gap-5 md:grid-cols-2">
-
             <div className="md:col-span-2">
               <label className={labelClass} htmlFor="name">
                 Category Name *
@@ -296,7 +285,6 @@ export default function AddCategory() {
                 {form.description.length}/1000 characters
               </p>
             </div>
-
           </div>
         </section>
 
@@ -309,8 +297,6 @@ export default function AddCategory() {
           />
 
           <div className="grid gap-6 md:grid-cols-2">
-
-            {/* UPLOAD */}
             <div>
               <label className={labelClass}>
                 Upload From Computer
@@ -329,14 +315,13 @@ export default function AddCategory() {
 
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handleFileUpload}
                   className="hidden"
                 />
               </label>
             </div>
 
-            {/* IMAGE URL */}
             <div>
               <label className={labelClass} htmlFor="image">
                 Or Paste Image URL
@@ -352,11 +337,7 @@ export default function AddCategory() {
                   id="image"
                   name="image"
                   type="url"
-                  value={
-                    form.image.startsWith("data:")
-                      ? ""
-                      : form.image
-                  }
+                  value={form.image}
                   onChange={handleChange}
                   placeholder="https://example.com/category.jpg"
                   className={`${inputClass} pl-11`}
@@ -367,7 +348,6 @@ export default function AddCategory() {
                 Paste a direct, publicly accessible image URL.
               </p>
             </div>
-
           </div>
 
           {/* PREVIEW */}
@@ -378,7 +358,6 @@ export default function AddCategory() {
 
             {imagePreview && !imageError ? (
               <div className="relative flex min-h-40 items-center justify-center overflow-hidden rounded-xl border border-[#DCE4D8] bg-[#F7F8F3] p-3">
-
                 <img
                   key={imagePreview}
                   src={imagePreview}
@@ -396,7 +375,6 @@ export default function AddCategory() {
                   <X size={14} />
                   Remove Image
                 </button>
-
               </div>
             ) : (
               <div className="flex min-h-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#C9D7C5] bg-[#F8FAF5] text-[#899487]">
@@ -449,13 +427,11 @@ export default function AddCategory() {
 
         {/* FOOTER */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5EADF] bg-white p-5 shadow-sm">
-
           <p className="text-xs text-[#899487]">
             * Required fields must be completed.
           </p>
 
           <div className="flex flex-wrap gap-3">
-
             <button
               type="button"
               disabled={saving}
@@ -473,10 +449,8 @@ export default function AddCategory() {
               <Save size={17} />
               {saving ? "Saving..." : "Save Category"}
             </button>
-
           </div>
         </div>
-
       </form>
     </div>
   );

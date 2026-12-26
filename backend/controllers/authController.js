@@ -1,8 +1,25 @@
+
 const Admin = require("../models/Admin");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
+
+// EMAIL TRANSPORTER
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+// HASH HELPER
+const hashValue = (value) => {
+  return crypto.createHash("sha256").update(value).digest("hex");
+};
 
 // ADMIN LOGIN
 const loginAdmin = async (req, res) => {
@@ -320,6 +337,265 @@ const changeAdminPassword = async (req, res) => {
   }
 };
 
+// FORGOT PASSWORD - SEND OTP
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required.",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const admin = await Admin.findOne({
+      email: normalizedEmail,
+      isActive: true,
+    });
+
+    // Generic response to avoid revealing registered emails
+    if (!admin) {
+      return res.status(200).json({
+        success: true,
+        message: "If this email is registered, an OTP will be sent.",
+      });
+    }
+
+    // Resend cooldown: 60 seconds
+    if (
+      admin.resetPasswordOtpSentAt &&
+      Date.now() - admin.resetPasswordOtpSentAt.getTime() < 60000
+    ) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait 60 seconds before requesting another OTP.",
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+
+    admin.resetPasswordOtpHash = hashValue(otp);
+    admin.resetPasswordOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+    admin.resetPasswordOtpAttempts = 0;
+    admin.resetPasswordOtpSentAt = new Date();
+
+    await admin.save();
+
+    try {
+      await transporter.sendMail({
+        from: `"Kurti Cover Admin" <${process.env.EMAIL_USER}>`,
+        to: admin.email,
+        subject: "Password Reset OTP",
+        text: `Your password reset OTP is ${otp}. It is valid for 10 minutes. Do not share this OTP with anyone.`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:500px;margin:auto;padding:25px;border:1px solid #eee;border-radius:12px;">
+            <h2 style="color:#7c3aed;">Kurti Cover Admin</h2>
+            <p>You requested a password reset.</p>
+            <p>Your OTP is:</p>
+            <h1 style="letter-spacing:8px;color:#7c3aed;">${otp}</h1>
+            <p>This OTP is valid for <strong>10 minutes</strong>.</p>
+            <p>If you did not request this, please ignore this email.</p>
+          </div>
+        `,
+      });
+    } catch (emailError) {
+      console.error("OTP Email Error:", emailError);
+
+      admin.resetPasswordOtpHash = null;
+      admin.resetPasswordOtpExpires = null;
+      admin.resetPasswordOtpAttempts = 0;
+      admin.resetPasswordOtpSentAt = null;
+      await admin.save();
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to send OTP email. Please try again later.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "If this email is registered, an OTP will be sent.",
+    });
+  } catch (error) {
+    console.error("Forgot Password Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to process password reset request.",
+    });
+  }
+};
+
+// VERIFY RESET OTP
+const verifyResetOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and OTP are required.",
+      });
+    }
+
+    if (!/^\d{6}$/.test(String(otp))) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 6-digit OTP.",
+      });
+    }
+
+    const admin = await Admin.findOne({
+      email: email.toLowerCase().trim(),
+      isActive: true,
+    });
+
+    if (!admin || !admin.resetPasswordOtpHash) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired OTP.",
+      });
+    }
+
+    if (
+      !admin.resetPasswordOtpExpires ||
+      admin.resetPasswordOtpExpires.getTime() < Date.now()
+    ) {
+      admin.resetPasswordOtpHash = null;
+      admin.resetPasswordOtpExpires = null;
+      admin.resetPasswordOtpAttempts = 0;
+      await admin.save();
+
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please request a new OTP.",
+      });
+    }
+
+    if (admin.resetPasswordOtpAttempts >= 5) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many incorrect attempts. Please request a new OTP.",
+      });
+    }
+
+    const submittedHash = hashValue(String(otp));
+
+    if (submittedHash !== admin.resetPasswordOtpHash) {
+      admin.resetPasswordOtpAttempts += 1;
+      await admin.save();
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP.",
+      });
+    }
+
+    // Generate a one-time reset token
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    // Store token hash in the OTP hash field
+    admin.resetPasswordOtpHash = hashValue(resetToken);
+    await admin.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified successfully.",
+      resetToken,
+    });
+  } catch (error) {
+    console.error("Verify Reset OTP Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify OTP.",
+    });
+  }
+};
+
+// RESET PASSWORD
+const resetPassword = async (req, res) => {
+  try {
+    const { email, resetToken, newPassword, confirmPassword } = req.body;
+
+    if (!email || !resetToken || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required.",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters.",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match.",
+      });
+    }
+
+    const admin = await Admin.findOne({
+      email: email.toLowerCase().trim(),
+      isActive: true,
+    });
+
+    if (!admin || !admin.resetPasswordOtpHash) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired reset session.",
+      });
+    }
+
+    if (
+      !admin.resetPasswordOtpExpires ||
+      admin.resetPasswordOtpExpires.getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset session expired. Please start again.",
+      });
+    }
+
+    if (hashValue(resetToken) !== admin.resetPasswordOtpHash) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid reset token.",
+      });
+    }
+
+    admin.password = newPassword;
+
+    // Clear OTP and reset data after successful password change
+    admin.resetPasswordOtpHash = null;
+    admin.resetPasswordOtpExpires = null;
+    admin.resetPasswordOtpAttempts = 0;
+    admin.resetPasswordOtpSentAt = null;
+
+    await admin.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. Please login.",
+    });
+  } catch (error) {
+    console.error("Reset Password Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset password.",
+    });
+  }
+};
+
 // GET NOTIFICATION SETTINGS
 const getNotificationSettings = async (req, res) => {
   try {
@@ -424,4 +700,7 @@ module.exports = {
   changeAdminPassword,
   getNotificationSettings,
   updateNotificationSettings,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
 };
