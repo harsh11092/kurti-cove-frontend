@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ProductCardSkeleton from "@/components/ui/ProductCardSkeleton";
@@ -9,9 +8,9 @@ import ImageSkeleton from "@/components/ui/ImageSkeleton";
 
 const API_URL = "https://dummyjson.com";
 
-export default function CategoryPage() {
+function CategoryContent() {
   const params = useParams();
-  const slug = params.slug;
+  const slug = params.slugs; // folder [slugs] ke hisaab se
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +18,10 @@ export default function CategoryPage() {
   const [loadedImages, setLoadedImages] = useState({});
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
 
     const fetchCategoryProducts = async () => {
       try {
@@ -219,5 +221,19 @@ export default function CategoryPage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function CategoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-[50vh] items-center justify-center bg-[#FAF7F2] text-[#A88965]">
+          Loading...
+        </main>
+      }
+    >
+      <CategoryContent />
+    </Suspense>
   );
 }
