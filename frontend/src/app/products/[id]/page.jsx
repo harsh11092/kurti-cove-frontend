@@ -1,4 +1,4 @@
-
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import ProductDetails from "@/components/product/ProductDetails";
 
@@ -33,5 +33,15 @@ export default async function ProductDetailsPage({ params }) {
     notFound();
   }
 
-  return <ProductDetails product={product} />;
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-[50vh] items-center justify-center bg-[#FAF7F2] text-[#A88965]">
+          Loading...
+        </main>
+      }
+    >
+      <ProductDetails product={product} />
+    </Suspense>
+  );
 }
