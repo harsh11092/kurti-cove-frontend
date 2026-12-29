@@ -1,11 +1,15 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
+
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { useRecentlyViewed } from "@/context/RecentlyViewedContext";
+
 import CartAnimationStage from "@/components/cart/CartAnimationStage";
 import ImageSkeleton from "@/components/ui/ImageSkeleton";
 
@@ -15,6 +19,9 @@ export default function ProductDetails({ product }) {
 
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
+
+  // Recently Viewed Context
+  const { addViewedProduct } = useRecentlyViewed();
 
   // Previous page source
   const source = searchParams.get("from");
@@ -36,6 +43,11 @@ export default function ProductDetails({ product }) {
 
   const productImage = selectedImage || product.thumbnail;
   const isFavorite = isWishlisted(product.id);
+
+  // Save product to Recently Viewed when product page opens.
+  useEffect(() => {
+    addViewedProduct(product);
+  }, [product, addViewedProduct]);
 
   const handleImageLoad = (imageUrl) => {
     setLoadedImages((prev) => ({

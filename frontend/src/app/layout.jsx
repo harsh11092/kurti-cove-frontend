@@ -1,9 +1,11 @@
 
-import Footer from "@/components/layout/Footer";
 import "./globals.css";
-import Header from "@/components/layout/Header";
+
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
+import { RecentlyViewedProvider } from "@/context/RecentlyViewedContext";
+
+import SiteShell from "@/components/layout/SiteShell";
 
 export const metadata = {
   title: "CLOTHS | Fashion Store",
@@ -16,12 +18,11 @@ export default function RootLayout({ children }) {
       <body className="bg-[#FAF7F2] text-[#1A1716] antialiased">
         <CartProvider>
           <WishlistProvider>
-            <Header />
-            {children}
+            <RecentlyViewedProvider>
+              <SiteShell>{children}</SiteShell>
+            </RecentlyViewedProvider>
           </WishlistProvider>
         </CartProvider>
-
-        <Footer />
       </body>
     </html>
   );

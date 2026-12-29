@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const orderSchema = new mongoose.Schema(
@@ -7,6 +8,15 @@ const orderSchema = new mongoose.Schema(
       required: true,
       unique: true,
       trim: true,
+    },
+
+    // Customer account reference
+    // Optional for backward compatibility with existing orders
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+      index: true,
     },
 
     customer: {

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -52,6 +53,12 @@ export default function CartAnimationStage({
   const bagStageRef = useRef(null);
   const rafRef = useRef(null);
 
+  // Auto-close timer references
+  const closeTimeoutRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  onCloseRef.current = onClose;
+
   const [frame, setFrame] = useState(INITIAL_FRAME);
   const [replayTick, setReplayTick] = useState(0);
 
@@ -62,6 +69,15 @@ export default function CartAnimationStage({
     }
 
     particleRef.current?.clear();
+
+    // Auto-close after animation + 1.5 seconds
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+    }
+
+    closeTimeoutRef.current = setTimeout(() => {
+      onCloseRef.current?.();
+    }, (2250 / speed) + 1500);
 
     const fired = {
       addBurst: false,
@@ -397,6 +413,11 @@ export default function CartAnimationStage({
     return () => {
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
+      }
+
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+        closeTimeoutRef.current = null;
       }
     };
   }, [mode, product, speed, replayTick]);

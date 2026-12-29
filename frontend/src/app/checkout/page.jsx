@@ -6,14 +6,16 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import CheckoutGuard from "@/components/auth/CheckoutGuard";
+import { createCustomerOrder } from "@/services/orderService";
 
 function CheckoutContent() {
   const router = useRouter();
-  const { cartItems, cartTotal, cartCount } = useCart();
+  const { cartItems, cartTotal, cartCount, clearCart } = useCart();
 
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [loading, setLoading] = useState(false);
   const [isCartReady, setIsCartReady] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -38,8 +40,11 @@ function CheckoutContent() {
     }));
   };
 
-  const handlePlaceOrder = (e) => {
+  // Place order through cookie-based backend authentication
+  const handlePlaceOrder = async (e) => {
     e.preventDefault();
+
+    if (loading) return;
 
     if (!cartItems.length) {
       router.push("/shop");
@@ -47,22 +52,82 @@ function CheckoutContent() {
     }
 
     setLoading(true);
+    setErrorMessage("");
 
-    const order = {
-      id: `CL-${Date.now()}`,
-      customer: form,
-      items: cartItems,
-      total: cartTotal,
-      paymentMethod,
-      date: new Date().toISOString(),
-    };
+    try {
+      const response = await createCustomerOrder({
+        items: cartItems.map((item) => ({
+          productId: item.id || item._id || item.product?._id,
+          quantity: item.quantity,
+          size: item.size || "",
+        })),
 
-    localStorage.setItem(
-      "cloths-last-order",
-      JSON.stringify(order)
-    );
+        shippingAddress: {
+          address: form.address,
+          city: form.city,
+          state: form.state,
+          pincode: form.pincode,
+        },
 
-    router.push("/order-success");
+        phone: form.phone,
+
+        paymentMethod:
+          paymentMethod === "cod" ? "COD" : "ONLINE",
+      });
+
+      if (!response?.success || !response?.order) {
+        throw new Error(
+          response?.message || "Unable to place your order."
+        );
+      }
+
+      // Save confirmed backend order for Order Success page
+      const savedOrder = {
+        id:
+          response.order.orderNumber ||
+          response.order._id,
+
+        orderNumber: response.order.orderNumber,
+
+        customer: {
+          ...form,
+        },
+
+        items: response.order.items,
+
+        total: response.order.totalAmount,
+
+        paymentMethod: response.order.paymentMethod,
+
+        date:
+          response.order.createdAt ||
+          new Date().toISOString(),
+      };
+
+      localStorage.setItem(
+        "cloths-last-order",
+        JSON.stringify(savedOrder)
+      );
+
+      // Clear cart only after successful backend order creation
+      clearCart();
+
+      router.push("/order-success");
+    } catch (error) {
+      console.error("Place order error:", error);
+
+      if (error.status === 401 || error.status === 403) {
+        router.push("/account?redirect=/checkout");
+        return;
+      }
+
+      setErrorMessage(
+        error.message ||
+          "Something went wrong. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Checkout Loading Skeleton
@@ -70,7 +135,6 @@ function CheckoutContent() {
     return (
       <main className="min-h-screen bg-[#FAF7F2] px-5 py-12 md:px-12">
         <div className="mx-auto max-w-6xl animate-pulse">
-
           <div className="mb-6 h-4 w-32 rounded bg-[#E9E3DA]" />
 
           <div className="mb-10">
@@ -79,10 +143,8 @@ function CheckoutContent() {
           </div>
 
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
-
             {/* Form Skeleton */}
             <div className="space-y-8 lg:col-span-2">
-
               <section className="rounded-xl bg-white p-6 md:p-8">
                 <div className="mb-6 h-6 w-56 rounded bg-[#E9E3DA]" />
 
@@ -180,7 +242,6 @@ function CheckoutContent() {
   return (
     <main className="min-h-screen bg-[#FAF7F2] px-5 py-12 md:px-12">
       <div className="mx-auto max-w-6xl">
-
         {/* Back To Cart */}
         <div className="mb-6">
           <Link
@@ -212,7 +273,6 @@ function CheckoutContent() {
           className="grid grid-cols-1 gap-10 lg:grid-cols-3"
         >
           <div className="space-y-8 lg:col-span-2">
-
             {/* Contact Information */}
             <section className="rounded-xl bg-white p-6 md:p-8">
               <h2 className="mb-6 text-xl font-bold text-[#1A1716]">
@@ -406,6 +466,16 @@ function CheckoutContent() {
               </div>
             </div>
 
+            {/* Error Message */}
+            {errorMessage && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                {errorMessage}
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={loading}
@@ -415,7 +485,7 @@ function CheckoutContent() {
             </button>
 
             <p className="mt-4 text-center text-xs text-gray-400">
-              Your order details will be saved in this browser.
+              Your order will be securely saved to your account.
             </p>
           </aside>
         </form>

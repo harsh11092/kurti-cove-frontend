@@ -68,6 +68,11 @@ export function CartProvider({ children }) {
     );
   };
 
+  // Clear cart after successful order
+  const clearCart = () => {
+    setCartItems([]);
+  };
+
   const cartCount = cartItems.reduce(
     (total, item) => total + item.quantity,
     0
@@ -87,6 +92,7 @@ export function CartProvider({ children }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        clearCart,
       }}
     >
       {children}

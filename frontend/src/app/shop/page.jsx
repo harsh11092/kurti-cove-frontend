@@ -25,6 +25,10 @@ export default function ShopPage() {
   const [error, setError] = useState(false);
   const [loadedImages, setLoadedImages] = useState({});
 
+  // Mobile filter drawer
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+
+  // Fetch products
   const fetchProducts = async () => {
     try {
       setLoading(true);
@@ -57,6 +61,27 @@ export default function ShopPage() {
     fetchProducts();
   }, []);
 
+  // Prevent background scrolling when drawer is open
+  useEffect(() => {
+    if (!isFilterOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setIsFilterOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isFilterOpen]);
+
   const handleImageLoad = (productId) => {
     setLoadedImages((prev) => ({
       ...prev,
@@ -64,6 +89,7 @@ export default function ShopPage() {
     }));
   };
 
+  // Clear all filters
   const clearFilters = () => {
     setSelectedCategory("all");
     setMinPrice(0);
@@ -74,6 +100,7 @@ export default function ShopPage() {
     setSortBy("default");
   };
 
+  // Filter and sort products
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
@@ -126,6 +153,35 @@ export default function ShopPage() {
     sortBy,
   ]);
 
+  // Active filter count
+  const activeFilterCount = [
+    selectedCategory !== "all",
+    minPrice > 0,
+    maxPrice < 1000,
+    selectedBrand !== "all",
+    minRating > 0,
+    inStockOnly,
+  ].filter(Boolean).length;
+
+  // Shared sidebar props
+  const sidebarProps = {
+    categories,
+    products,
+    selectedCategory,
+    setSelectedCategory,
+    minPrice,
+    setMinPrice,
+    maxPrice,
+    setMaxPrice,
+    selectedBrand,
+    setSelectedBrand,
+    minRating,
+    setMinRating,
+    inStockOnly,
+    setInStockOnly,
+    onClearFilters: clearFilters,
+  };
+
   return (
     <main className="min-h-screen bg-[#FAF7F2]">
 
@@ -156,8 +212,9 @@ export default function ShopPage() {
       </section>
 
       {/* Products Section */}
-      <section className="mx-auto max-w-[1600px] px-5 py-16 md:px-8 lg:px-12">
+      <section className="mx-auto max-w-[1600px] px-5 py-10 md:px-8 md:py-16 lg:px-12">
 
+        {/* Collection Heading */}
         <div className="mb-10">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#A88965]">
             Our Collection
@@ -174,45 +231,70 @@ export default function ShopPage() {
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
 
-          {/* Sticky Left Sidebar */}
-          <div className="w-full lg:sticky lg:top-24">
-            <ShopSidebar
-              categories={categories}
-              products={products}
-              selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
-              minPrice={minPrice}
-              setMinPrice={setMinPrice}
-              maxPrice={maxPrice}
-              setMaxPrice={setMaxPrice}
-              selectedBrand={selectedBrand}
-              setSelectedBrand={setSelectedBrand}
-              minRating={minRating}
-              setMinRating={setMinRating}
-              inStockOnly={inStockOnly}
-              setInStockOnly={setInStockOnly}
-              onClearFilters={clearFilters}
-            />
+          {/* Desktop Sidebar */}
+          <div className="hidden w-full lg:sticky lg:top-24 lg:block">
+            <ShopSidebar {...sidebarProps} />
           </div>
 
           {/* Right Product Area */}
           <div className="min-w-0">
 
-            <div className="mb-7 flex flex-col justify-between gap-4 border-b border-[#E5DDD4] pb-4 sm:flex-row sm:items-center">
-              <p className="text-sm text-gray-500">
+            {/* Toolbar */}
+            <div className="mb-7 border-b border-[#E5DDD4] pb-4">
+
+              {/* Filter and Sort Row */}
+              <div className="flex items-center gap-3">
+
+                {/* Mobile Filter Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(true)}
+                  className="flex flex-1 items-center justify-center gap-2 border border-[#DDD2C7] bg-white px-3 py-3 text-sm font-medium text-[#1A1716] transition-colors hover:border-[#A88965] lg:hidden"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 7h16" />
+                    <path d="M7 12h10" />
+                    <path d="M10 17h4" />
+                  </svg>
+
+                  Filters
+
+                  {activeFilterCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#A88965] px-1 text-[10px] text-white">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Sort Dropdown */}
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="min-w-0 flex-1 border border-[#DDD2C7] bg-white px-3 py-3 text-sm text-[#1A1716] outline-none focus:border-[#A88965] sm:px-4"
+                >
+                  <option value="default">Sort By: Default</option>
+                  <option value="low">Price: Low to High</option>
+                  <option value="high">Price: High to Low</option>
+                  <option value="rating">Top Rated</option>
+                </select>
+
+              </div>
+
+              {/* Total Products */}
+              <p className="mt-4 text-sm text-gray-500">
                 Showing {filteredProducts.length} Products
               </p>
 
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="border border-[#DDD2C7] bg-white px-4 py-3 text-sm outline-none"
-              >
-                <option value="default">Sort By: Default</option>
-                <option value="low">Price: Low to High</option>
-                <option value="high">Price: High to Low</option>
-                <option value="rating">Top Rated</option>
-              </select>
             </div>
 
             {/* Loading Skeleton */}
@@ -320,6 +402,89 @@ export default function ShopPage() {
           </div>
         </div>
       </section>
+
+      {/* Mobile Filter Drawer */}
+      {isFilterOpen && (
+        <div className="fixed inset-0 z-[100] lg:hidden">
+
+          {/* Backdrop */}
+          <button
+            type="button"
+            aria-label="Close filters"
+            onClick={() => setIsFilterOpen(false)}
+            className="absolute inset-0 h-full w-full bg-black/50"
+          />
+
+          {/* Drawer */}
+          <div className="absolute inset-y-0 left-0 flex w-[88%] max-w-[380px] flex-col bg-[#FAF7F2] shadow-2xl animate-[slideIn_0.3s_ease-out]">
+
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between border-b border-[#E5DDD4] bg-white px-5 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-[#1A1716]">
+                  Filters
+                </h2>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Refine your collection
+                </p>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-xs font-semibold uppercase tracking-wider text-[#A88965]"
+                >
+                  Clear All
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  aria-label="Close filter panel"
+                  className="flex h-9 w-9 items-center justify-center border border-[#E5DDD4] text-[#1A1716] hover:bg-[#FAF7F2]"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Drawer Content */}
+            <div className="flex-1 overflow-y-auto p-4">
+              <ShopSidebar
+                {...sidebarProps}
+                showHeader={false}
+              />
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="border-t border-[#E5DDD4] bg-white p-4">
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen(false)}
+                className="w-full bg-[#1A1716] px-5 py-4 text-xs font-semibold uppercase tracking-[0.2em] text-white transition-colors hover:bg-[#A88965]"
+              >
+                Apply Filters ({filteredProducts.length} Products)
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </main>
   );
-};
+}

@@ -7,7 +7,7 @@ import { useCart } from "@/context/CartContext";
 
 export default function OrderSuccessPage() {
   const router = useRouter();
-  const { cartItems, removeFromCart } = useCart();
+  const { clearCart } = useCart();
 
   const [order, setOrder] = useState(null);
   const [isOrderReady, setIsOrderReady] = useState(false);
@@ -27,8 +27,11 @@ export default function OrderSuccessPage() {
   }, []);
 
   const handleContinueShopping = () => {
-    cartItems.forEach((item) => removeFromCart(item.id));
+    // Cart is already cleared after successful order placement
+    clearCart();
+
     localStorage.removeItem("cloths-last-order");
+
     router.push("/shop");
   };
 
@@ -94,6 +97,7 @@ export default function OrderSuccessPage() {
           </h1>
 
           <button
+            type="button"
             onClick={() => router.push("/shop")}
             className="mt-5 rounded-lg bg-[#1A1716] px-7 py-3 text-white"
           >
@@ -103,6 +107,11 @@ export default function OrderSuccessPage() {
       </main>
     );
   }
+
+  const isCOD =
+    String(order.paymentMethod).toUpperCase() === "COD";
+
+  const orderTotal = Number(order.total || 0);
 
   return (
     <main className="min-h-screen bg-[#FAF7F2] px-5 py-16">
@@ -127,24 +136,42 @@ export default function OrderSuccessPage() {
 
         {/* Order Details */}
         <div className="mt-8 space-y-3 rounded-xl bg-[#FAF7F2] p-5 text-left">
+
           <div className="flex justify-between gap-3">
             <span className="text-gray-500">Order ID</span>
-            <strong className="break-all">{order.id}</strong>
+            <strong className="break-all text-right">
+              {order.orderNumber || order.id}
+            </strong>
           </div>
 
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-3">
             <span className="text-gray-500">Total Amount</span>
-            <strong>${Number(order.total).toFixed(2)}</strong>
+            <strong>${orderTotal.toFixed(2)}</strong>
           </div>
 
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-3">
             <span className="text-gray-500">Payment</span>
-            <strong>
-              {order.paymentMethod === "cod"
+
+            <strong className="text-right">
+              {isCOD
                 ? "Cash on Delivery"
                 : "Online Payment (Demo)"}
             </strong>
           </div>
+
+          {order.date && (
+            <div className="flex justify-between gap-3">
+              <span className="text-gray-500">Order Date</span>
+
+              <strong className="text-right">
+                {new Date(order.date).toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </strong>
+            </div>
+          )}
         </div>
 
         {/* Delivery Address */}
@@ -154,15 +181,15 @@ export default function OrderSuccessPage() {
           </h2>
 
           <p className="leading-7 text-gray-500">
-            {order.customer.name}
+            {order.customer?.name}
             <br />
-            {order.customer.address}
+            {order.customer?.address}
             <br />
-            {order.customer.city}, {order.customer.state}
+            {order.customer?.city}, {order.customer?.state}
             <br />
-            PIN: {order.customer.pincode}
+            PIN: {order.customer?.pincode}
             <br />
-            Phone: {order.customer.phone}
+            Phone: {order.customer?.phone}
           </p>
         </div>
 
@@ -170,10 +197,11 @@ export default function OrderSuccessPage() {
         <div className="mt-8 border-t pt-6">
           <p className="text-sm text-gray-400">
             A confirmation email is not sent yet. Email notifications will be
-            added when a backend is connected.
+            added separately.
           </p>
 
           <button
+            type="button"
             onClick={handleContinueShopping}
             className="mt-6 w-full rounded-lg bg-[#1A1716] py-4 font-semibold text-white transition hover:bg-[#3A302B]"
           >

@@ -17,26 +17,32 @@ export default function ShopSidebar({
   inStockOnly = false,
   setInStockOnly,
   onClearFilters,
+  showHeader = true,
 }) {
-  const brands = [...new Set(products.map((product) => product.brand).filter(Boolean))];
+  const brands = [
+    ...new Set(products.map((product) => product.brand).filter(Boolean)),
+  ];
 
   const availablePrices = products.map((product) => product.price);
   const highestPrice = Math.ceil(Math.max(1000, ...availablePrices));
 
   return (
     <aside className="w-full border border-[#E5DDD4] bg-white p-5 md:p-6">
-      <div className="mb-7 flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-wide text-[#1A1716]">
-          Filters
-        </h2>
+      {showHeader && (
+        <div className="mb-7 flex items-center justify-between">
+          <h2 className="text-lg font-semibold tracking-wide text-[#1A1716]">
+            Filters
+          </h2>
 
-        <button
-          onClick={onClearFilters}
-          className="text-xs font-semibold uppercase tracking-wider text-[#A88965] hover:text-[#1A1716]"
-        >
-          Clear All
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="text-xs font-semibold uppercase tracking-wider text-[#A88965] hover:text-[#1A1716]"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
 
       {/* Categories */}
       <div className="border-b border-[#EAE3DC] pb-6">
@@ -84,7 +90,9 @@ export default function ShopSidebar({
           <span className="border border-[#E5DDD4] px-3 py-2 text-xs">
             ${minPrice}
           </span>
+
           <span className="text-gray-400">—</span>
+
           <span className="border border-[#E5DDD4] px-3 py-2 text-xs">
             ${maxPrice}
           </span>
@@ -93,6 +101,7 @@ export default function ShopSidebar({
         <label className="mb-2 block text-xs text-gray-500">
           Minimum Price
         </label>
+
         <input
           type="range"
           min="0"
@@ -107,6 +116,7 @@ export default function ShopSidebar({
         <label className="mb-2 mt-4 block text-xs text-gray-500">
           Maximum Price
         </label>
+
         <input
           type="range"
           min="0"
@@ -178,6 +188,7 @@ export default function ShopSidebar({
             onChange={() => setMinRating(0)}
             className="accent-[#A88965]"
           />
+
           All Ratings
         </label>
       </div>
@@ -195,6 +206,7 @@ export default function ShopSidebar({
             onChange={(e) => setInStockOnly(e.target.checked)}
             className="h-4 w-4 accent-[#A88965]"
           />
+
           In Stock Only
         </label>
       </div>

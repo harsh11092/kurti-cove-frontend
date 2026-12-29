@@ -1,6 +1,7 @@
 
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const path = require("path");
 require("dotenv").config();
 
@@ -20,14 +21,23 @@ const inventoryRoutes = require("./routes/inventoryRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const reportRoutes = require("./routes/reportRoutes");
+const customerAuthRoutes = require("./routes/customerAuthRoutes");
+const customerOrderRoutes = require("./routes/customerOrderRoutes");
 
 const app = express();
 
-// Middleware
-app.use(cors());
+// CORS Configuration
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    credentials: true,
+  })
+);
 
+// Middleware
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(cookieParser());
 
 // Serve uploaded images
 app.use(
@@ -48,8 +58,13 @@ app.use("/api/auth", authRoutes);
 app.use("/api/password", passwordRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
+
 app.use("/api/orders", orderRoutes);
+
 app.use("/api/customers", customerRoutes);
+app.use("/api/customer-auth", customerAuthRoutes);
+app.use("/api/customer-orders", customerOrderRoutes);
+
 app.use("/api/admin-accounts", adminAccountRoutes);
 app.use("/api/registration", registrationRoutes);
 app.use("/api/users", userManagementRoutes);
@@ -58,7 +73,6 @@ app.use("/api/coupons", couponRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/reports", reportRoutes);
 
-// Inventory Routes
 app.use("/api/inventory", inventoryRoutes);
 
 // Server

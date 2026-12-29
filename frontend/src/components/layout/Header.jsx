@@ -1,8 +1,10 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
   Search,
   ShoppingBag,
@@ -10,24 +12,31 @@ import {
   Menu,
   X,
   Heart,
-  ArrowUpRight,
 } from "lucide-react";
+
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 
 export default function Header() {
+  const pathname = usePathname();
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [products, setProducts] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [searchError, setSearchError] = useState(false);
   const [isFixed, setIsFixed] = useState(false);
+
+  const searchInputRef = useRef(null);
 
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
 
-  // Header fixed after 35% page scroll
+  // Keep header permanently fixed on all account pages.
+  const isAccountPage = pathname?.startsWith("/account");
+
+  // Other pages retain the existing 35% scroll behaviour.
+  const shouldFixHeader = isAccountPage || isFixed;
+
+  // Header fixed after 35% page scroll on non-account pages.
   useEffect(() => {
     const handleScroll = () => {
       const scrollableHeight =
@@ -49,6 +58,7 @@ export default function Header() {
     window.addEventListener("scroll", handleScroll, {
       passive: true,
     });
+
     window.addEventListener("resize", handleScroll);
 
     return () => {
@@ -57,41 +67,24 @@ export default function Header() {
     };
   }, []);
 
-  // Fetch products when search opens
+  // Focus search input when it opens.
   useEffect(() => {
-    if (!isSearchOpen || products.length > 0) return;
+    if (isSearchOpen) {
+      const timer = setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 100);
 
-    const fetchProducts = async () => {
-      setIsLoading(true);
-      setSearchError(false);
+      return () => clearTimeout(timer);
+    }
+  }, [isSearchOpen]);
 
-      try {
-        const response = await fetch(
-          "https://dummyjson.com/products?limit=194"
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch products");
-        }
-
-        const data = await response.json();
-        setProducts(data.products || []);
-      } catch (error) {
-        setSearchError(true);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, [isSearchOpen, products.length]);
-
-  // Close search with Escape key
+  // Close search and mobile menu with Escape.
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         setIsSearchOpen(false);
         setSearchTerm("");
+        setIsMenuOpen(false);
       }
     };
 
@@ -109,46 +102,38 @@ export default function Header() {
     { name: "Contact", href: "/contact" },
   ];
 
-  const popularSearches = [
-    "Watches",
-    "Bags",
-    "Jewellery",
-    "Sunglasses",
-  ];
-
-  const filteredProducts = searchTerm.trim()
-    ? products.filter((product) => {
-        const query = searchTerm.toLowerCase().trim();
-
-        return (
-          product.title?.toLowerCase().includes(query) ||
-          product.category?.toLowerCase().includes(query) ||
-          product.brand?.toLowerCase().includes(query)
-        );
-      }).slice(0, 6)
-    : products.slice(0, 2);
-
+  // Close search.
   const closeSearch = () => {
     setIsSearchOpen(false);
     setSearchTerm("");
   };
 
+  // Close mobile menu.
+  const closeMobileMenu = () => {
+    setIsMenuOpen(false);
+  };
+
   return (
     <>
-      {isFixed && <div className="h-20 w-full" />}
+      {/* Spacer prevents page content from going underneath fixed header. */}
+      {shouldFixHeader && <div className="h-20 w-full" />}
 
       <header
         className={`z-50 w-full bg-[#FAF7F2] transition-shadow duration-300 ${
-          isFixed
+          shouldFixHeader
             ? "fixed left-0 top-0 shadow-md"
             : "relative"
         }`}
       >
-        <div className="flex h-20 items-center justify-between px-5 md:px-10 lg:px-16">
+        <div className="flex h-20 items-center justify-between px-4 sm:px-5 md:px-10 lg:px-16">
 
           {/* Logo */}
-          <Link href="/" className="shrink-0">
-            <h1 className="font-serif text-3xl font-medium tracking-[0.12em] text-[#1A1716] md:text-4xl">
+          <Link
+            href="/"
+            className="shrink-0"
+            onClick={closeSearch}
+          >
+            <h1 className="font-serif text-2xl font-medium tracking-[0.12em] text-[#1A1716] sm:text-3xl md:text-4xl">
               CLOTHS
             </h1>
           </Link>
@@ -167,40 +152,79 @@ export default function Header() {
           </nav>
 
           {/* Header Actions */}
-          <div className="flex items-center gap-4 md:gap-6">
+          <div
+            className={`flex shrink-0 items-center ${
+              isSearchOpen
+                ? "gap-2 sm:gap-4"
+                : "gap-3 sm:gap-5 md:gap-6"
+            }`}
+          >
 
-            {/* Search */}
-            <button
-              type="button"
-              aria-label="Search"
-              aria-expanded={isSearchOpen}
-              onClick={() => {
-                setIsSearchOpen(!isSearchOpen);
-                setIsMenuOpen(false);
-              }}
-              className="text-[#1A1716] transition-opacity hover:opacity-60"
-            >
-              {isSearchOpen ? (
-                <X size={21} strokeWidth={1.5} />
-              ) : (
-                <Search size={21} strokeWidth={1.5} />
-              )}
-            </button>
+            {/* Search Input + Search Button */}
+            <div className="flex items-center">
 
-            {/* Account */}
+              {/* Input opens on the LEFT side of Search icon */}
+              <div
+                className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                  isSearchOpen
+                    ? "w-[112px] opacity-100 sm:w-[160px] md:w-[190px]"
+                    : "w-0 opacity-0"
+                }`}
+              >
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search..."
+                  aria-label="Search products"
+                  tabIndex={isSearchOpen ? 0 : -1}
+                  className="w-full border-b border-[#BEB3A5] bg-transparent px-1 py-2 text-sm text-[#1A1716] outline-none placeholder:text-[#A69A8B] focus:border-[#8B735B]"
+                />
+              </div>
+
+              {/* Search Toggle Button */}
+              <button
+                type="button"
+                aria-label={isSearchOpen ? "Close search" : "Open search"}
+                aria-expanded={isSearchOpen}
+                onClick={() => {
+                  if (isSearchOpen) {
+                    closeSearch();
+                  } else {
+                    setIsSearchOpen(true);
+                    setIsMenuOpen(false);
+                  }
+                }}
+                className="shrink-0 text-[#1A1716] transition-opacity hover:opacity-60"
+              >
+                {isSearchOpen ? (
+                  <X size={21} strokeWidth={1.5} />
+                ) : (
+                  <Search size={21} strokeWidth={1.5} />
+                )}
+              </button>
+            </div>
+
+            {/* Account - Mobile and Desktop */}
             <Link
-              href="/account"
-              aria-label="Account"
-              className="hidden text-[#1A1716] transition-opacity hover:opacity-60 sm:block"
+              href="/account/dashboard?openMenu=1"
+              aria-label="My Account"
+              onClick={() => {
+                setIsMenuOpen(false);
+                closeSearch();
+              }}
+              className="shrink-0 text-[#1A1716] transition-opacity hover:opacity-60"
             >
               <UserRound size={21} strokeWidth={1.5} />
             </Link>
 
-            {/* Wishlist */}
+            {/* Wishlist - Desktop Only */}
             <Link
               href="/wishlist"
               aria-label={`Wishlist, ${wishlistCount} items`}
-              className="relative text-[#1A1716] transition-opacity hover:opacity-60"
+              onClick={closeSearch}
+              className="relative hidden shrink-0 text-[#1A1716] transition-opacity hover:opacity-60 lg:block"
             >
               <Heart size={21} strokeWidth={1.5} />
 
@@ -215,7 +239,8 @@ export default function Header() {
             <Link
               href="/cart"
               aria-label={`Shopping cart, ${cartCount} items`}
-              className="relative text-[#1A1716] transition-opacity hover:opacity-60"
+              onClick={closeSearch}
+              className="relative shrink-0 text-[#1A1716] transition-opacity hover:opacity-60"
             >
               <ShoppingBag size={21} strokeWidth={1.5} />
 
@@ -224,16 +249,16 @@ export default function Header() {
               </span>
             </Link>
 
-            {/* Mobile Menu */}
+            {/* Hamburger Menu - Mobile and Tablet */}
             <button
               type="button"
               aria-label={isMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMenuOpen}
               onClick={() => {
                 setIsMenuOpen(!isMenuOpen);
-                setIsSearchOpen(false);
+                closeSearch();
               }}
-              className="text-[#1A1716] lg:hidden"
+              className="shrink-0 text-[#1A1716] transition-opacity hover:opacity-60 lg:hidden"
             >
               {isMenuOpen ? (
                 <X size={24} strokeWidth={1.5} />
@@ -244,173 +269,29 @@ export default function Header() {
           </div>
         </div>
 
-        {/* Search Dropdown */}
-        {isSearchOpen && (
-          <div className="absolute left-0 top-full z-50 w-full border-t border-[#DDD5C9] bg-[#FAF7F2] shadow-xl">
-            <div className="mx-auto max-h-[75vh] max-w-5xl overflow-y-auto px-5 py-7 md:px-10">
-
-              {/* Search Input */}
-              <div className="flex items-center gap-3 border-b border-[#BEB3A5] pb-4">
-                <Search
-                  size={22}
-                  strokeWidth={1.5}
-                  className="shrink-0 text-[#8B735B]"
-                />
-
-                <input
-                  type="search"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search products..."
-                  autoFocus
-                  className="w-full bg-transparent text-base text-[#1A1716] outline-none placeholder:text-[#A69A8B] md:text-lg"
-                />
-
-                <button
-                  type="button"
-                  onClick={closeSearch}
-                  className="text-xs font-semibold uppercase tracking-wider text-[#8B735B] hover:text-[#1A1716]"
-                >
-                  Close
-                </button>
-              </div>
-
-              {/* Popular Searches */}
-              {!searchTerm.trim() && (
-                <div className="mt-7">
-                  <p className="mb-4 text-[11px] font-semibold uppercase tracking-[2px] text-[#8B735B]">
-                    Popular Searches
-                  </p>
-
-                  <div className="flex flex-wrap gap-2">
-                    {popularSearches.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setSearchTerm(item)}
-                        className="border border-[#DDD5C9] px-4 py-2 text-xs text-[#746A5E] transition hover:border-[#1A1716] hover:bg-[#1A1716] hover:text-white"
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Product Results */}
-              <div className="mt-8">
-                <p className="mb-5 text-[11px] font-semibold uppercase tracking-[2px] text-[#8B735B]">
-                  {searchTerm.trim()
-                    ? `Search Results (${filteredProducts.length})`
-                    : "Popular Products"}
-                </p>
-
-                {isLoading && (
-                  <p className="py-8 text-center text-sm text-[#746A5E]">
-                    Loading products...
-                  </p>
-                )}
-
-                {searchError && (
-                  <p className="py-8 text-center text-sm text-red-600">
-                    Unable to load products. Please try again.
-                  </p>
-                )}
-
-                {!isLoading &&
-                  !searchError &&
-                  filteredProducts.length > 0 && (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      {filteredProducts.map((product) => (
-                        <Link
-                          key={product.id}
-                          href={`/products/${product.id}?from=shop`}
-                          onClick={closeSearch}
-                          className="group flex items-center gap-4 border border-transparent p-2 transition hover:border-[#DDD5C9] hover:bg-white"
-                        >
-                          <div className="h-20 w-20 shrink-0 overflow-hidden bg-[#E9E3DA]">
-                            <img
-                              src={product.thumbnail}
-                              alt={product.title}
-                              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                            />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <h3 className="line-clamp-2 text-sm font-medium text-[#1A1716]">
-                              {product.title}
-                            </h3>
-
-                            <p className="mt-2 text-xs text-[#746A5E]">
-                              ${product.price}
-                            </p>
-                          </div>
-
-                          <ArrowUpRight
-                            size={18}
-                            className="shrink-0 text-[#8B735B] transition group-hover:-translate-y-1 group-hover:translate-x-1"
-                          />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-
-                {!isLoading &&
-                  !searchError &&
-                  searchTerm.trim() &&
-                  filteredProducts.length === 0 && (
-                    <div className="py-10 text-center">
-                      <Search
-                        size={30}
-                        className="mx-auto mb-3 text-[#BEB3A5]"
-                      />
-                      <p className="font-serif text-xl text-[#1A1716]">
-                        No products found
-                      </p>
-                      <p className="mt-2 text-sm text-[#746A5E]">
-                        Try another product name or category.
-                      </p>
-                    </div>
-                  )}
-              </div>
-
-              <p className="mt-7 border-t border-[#DDD5C9] pt-4 text-center text-[10px] uppercase tracking-[2px] text-[#A69A8B]">
-                CLOTHS — Discover Your Style
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Mobile Navigation */}
         {isMenuOpen && (
-          <nav className="absolute left-0 top-full flex w-full flex-col border-t border-[#DDD5C9] bg-[#FAF7F2] px-6 py-6 shadow-md lg:hidden">
+          <nav className="absolute left-0 top-full z-40 flex w-full flex-col border-t border-[#DDD5C9] bg-[#FAF7F2] px-6 py-6 shadow-md lg:hidden">
+
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 href={link.href}
-                onClick={() => setIsMenuOpen(false)}
+                onClick={closeMobileMenu}
                 className="border-b border-[#DDD5C9] py-4 text-sm font-medium tracking-wide text-[#746A5E] hover:text-[#1A1716]"
               >
                 {link.name}
               </Link>
             ))}
 
+            {/* Wishlist - Inside Mobile Menu */}
             <Link
               href="/wishlist"
-              onClick={() => setIsMenuOpen(false)}
+              onClick={closeMobileMenu}
               className="flex items-center gap-3 border-b border-[#DDD5C9] py-4 text-sm font-medium text-[#746A5E] hover:text-[#1A1716]"
             >
               <Heart size={19} strokeWidth={1.5} />
               My Wishlist ({wishlistCount})
-            </Link>
-
-            <Link
-              href="/account"
-              onClick={() => setIsMenuOpen(false)}
-              className="flex items-center gap-3 py-4 text-sm font-medium text-[#746A5E]"
-            >
-              <UserRound size={19} strokeWidth={1.5} />
-              My Account
             </Link>
           </nav>
         )}
