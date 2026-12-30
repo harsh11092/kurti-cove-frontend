@@ -24,11 +24,24 @@ export default function Header() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [isFixed, setIsFixed] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   const searchInputRef = useRef(null);
 
-  const { cartCount } = useCart();
-  const { wishlistCount } = useWishlist();
+  const { cartCount, isLoaded } = useCart();
+  const { wishlistCount, isWishlistReady } = useWishlist();
+
+  // Wait until the browser has completed hydration.
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
+
+  // Show stored counts only after hydration and context loading.
+  const displayedCartCount =
+    isHydrated && isLoaded ? cartCount : 0;
+
+  const displayedWishlistCount =
+    isHydrated && isWishlistReady ? wishlistCount : 0;
 
   // Keep header permanently fixed on all account pages.
   const isAccountPage = pathname?.startsWith("/account");
@@ -163,7 +176,6 @@ export default function Header() {
             {/* Search Input + Search Button */}
             <div className="flex items-center">
 
-              {/* Input opens on the LEFT side of Search icon */}
               <div
                 className={`overflow-hidden transition-all duration-300 ease-in-out ${
                   isSearchOpen
@@ -183,7 +195,6 @@ export default function Header() {
                 />
               </div>
 
-              {/* Search Toggle Button */}
               <button
                 type="button"
                 aria-label={isSearchOpen ? "Close search" : "Open search"}
@@ -206,7 +217,7 @@ export default function Header() {
               </button>
             </div>
 
-            {/* Account - Mobile and Desktop */}
+            {/* Account */}
             <Link
               href="/account/dashboard?openMenu=1"
               aria-label="My Account"
@@ -222,15 +233,15 @@ export default function Header() {
             {/* Wishlist - Desktop Only */}
             <Link
               href="/wishlist"
-              aria-label={`Wishlist, ${wishlistCount} items`}
+              aria-label={`Wishlist, ${displayedWishlistCount} items`}
               onClick={closeSearch}
               className="relative hidden shrink-0 text-[#1A1716] transition-opacity hover:opacity-60 lg:block"
             >
               <Heart size={21} strokeWidth={1.5} />
 
-              {wishlistCount > 0 && (
+              {displayedWishlistCount > 0 && (
                 <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1A1716] px-1 text-[9px] text-white">
-                  {wishlistCount}
+                  {displayedWishlistCount}
                 </span>
               )}
             </Link>
@@ -238,18 +249,18 @@ export default function Header() {
             {/* Shopping Cart */}
             <Link
               href="/cart"
-              aria-label={`Shopping cart, ${cartCount} items`}
+              aria-label={`Shopping cart, ${displayedCartCount} items`}
               onClick={closeSearch}
               className="relative shrink-0 text-[#1A1716] transition-opacity hover:opacity-60"
             >
               <ShoppingBag size={21} strokeWidth={1.5} />
 
               <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1A1716] px-1 text-[9px] text-white">
-                {cartCount}
+                {displayedCartCount}
               </span>
             </Link>
 
-            {/* Hamburger Menu - Mobile and Tablet */}
+            {/* Hamburger Menu */}
             <button
               type="button"
               aria-label={isMenuOpen ? "Close menu" : "Open menu"}
@@ -291,7 +302,7 @@ export default function Header() {
               className="flex items-center gap-3 border-b border-[#DDD5C9] py-4 text-sm font-medium text-[#746A5E] hover:text-[#1A1716]"
             >
               <Heart size={19} strokeWidth={1.5} />
-              My Wishlist ({wishlistCount})
+              My Wishlist ({displayedWishlistCount})
             </Link>
           </nav>
         )}

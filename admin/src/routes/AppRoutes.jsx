@@ -19,6 +19,8 @@ import Profile from "../profile/Profile";
 
 import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
+import ForgotPassword from "../pages/auth/ForgotPassword";
+
 import PendingRequests from "../pages/registrations/PendingRequests";
 
 import Settings from "../pages/settings/Settings";
@@ -29,7 +31,6 @@ import Customers from "../pages/customers/Customers";
 import Inventory from "../pages/inventory/Inventory";
 import Coupons from "../pages/coupons/Coupons";
 import Reports from "../pages/reports/Reports";
-
 
 const getAdminToken = () => {
   return (
@@ -78,6 +79,7 @@ export default function AppRoutes() {
       {/* AUTH ROUTES */}
       <Route path="/login" element={<PublicRoute />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
 
       {/* PROTECTED ADMIN ROUTES */}
       <Route element={<ProtectedRoute />}>
@@ -93,8 +95,8 @@ export default function AppRoutes() {
           {/* PRODUCTS */}
           <Route path="/products" element={<Products />} />
           <Route path="/products/add" element={<AddProduct />} />
-          <Route path="/products/:id" element={<ProductDetails />} />
           <Route path="/products/:id/edit" element={<EditProduct />} />
+          <Route path="/products/:id" element={<ProductDetails />} />
 
           {/* CATEGORIES */}
           <Route path="/categories" element={<Categories />} />

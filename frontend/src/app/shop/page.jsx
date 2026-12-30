@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -24,11 +23,8 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [loadedImages, setLoadedImages] = useState({});
-
-  // Mobile filter drawer
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  // Fetch products
   const fetchProducts = async () => {
     try {
       setLoading(true);
@@ -47,7 +43,23 @@ export default function ShopPage() {
       const productData = await productRes.json();
       const categoryData = await categoryRes.json();
 
-      setProducts(productData.products || []);
+      // Keep only products with valid, unique IDs.
+      const uniqueProducts = [];
+      const seenIds = new Set();
+
+      for (const product of productData.products || []) {
+        if (
+          product?.id == null ||
+          seenIds.has(String(product.id))
+        ) {
+          continue;
+        }
+
+        seenIds.add(String(product.id));
+        uniqueProducts.push(product);
+      }
+
+      setProducts(uniqueProducts);
       setCategories(categoryData);
     } catch (err) {
       console.error("Shop API Error:", err);
@@ -61,7 +73,6 @@ export default function ShopPage() {
     fetchProducts();
   }, []);
 
-  // Prevent background scrolling when drawer is open
   useEffect(() => {
     if (!isFilterOpen) return;
 
@@ -89,7 +100,6 @@ export default function ShopPage() {
     }));
   };
 
-  // Clear all filters
   const clearFilters = () => {
     setSelectedCategory("all");
     setMinPrice(0);
@@ -100,7 +110,6 @@ export default function ShopPage() {
     setSortBy("default");
   };
 
-  // Filter and sort products
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
@@ -153,7 +162,6 @@ export default function ShopPage() {
     sortBy,
   ]);
 
-  // Active filter count
   const activeFilterCount = [
     selectedCategory !== "all",
     minPrice > 0,
@@ -163,7 +171,6 @@ export default function ShopPage() {
     inStockOnly,
   ].filter(Boolean).length;
 
-  // Shared sidebar props
   const sidebarProps = {
     categories,
     products,
@@ -184,7 +191,6 @@ export default function ShopPage() {
 
   return (
     <main className="min-h-screen bg-[#FAF7F2]">
-
       {/* Hero */}
       <section className="relative flex min-h-[340px] items-center justify-center overflow-hidden bg-[#1A1716] px-5 text-center md:min-h-[420px]">
         <div
@@ -213,8 +219,6 @@ export default function ShopPage() {
 
       {/* Products Section */}
       <section className="mx-auto max-w-[1600px] px-5 py-10 md:px-8 md:py-16 lg:px-12">
-
-        {/* Collection Heading */}
         <div className="mb-10">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#A88965]">
             Our Collection
@@ -230,22 +234,13 @@ export default function ShopPage() {
         </div>
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
-
-          {/* Desktop Sidebar */}
           <div className="hidden w-full lg:sticky lg:top-24 lg:block">
             <ShopSidebar {...sidebarProps} />
           </div>
 
-          {/* Right Product Area */}
           <div className="min-w-0">
-
-            {/* Toolbar */}
             <div className="mb-7 border-b border-[#E5DDD4] pb-4">
-
-              {/* Filter and Sort Row */}
               <div className="flex items-center gap-3">
-
-                {/* Mobile Filter Button */}
                 <button
                   type="button"
                   onClick={() => setIsFilterOpen(true)}
@@ -276,7 +271,6 @@ export default function ShopPage() {
                   )}
                 </button>
 
-                {/* Sort Dropdown */}
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
@@ -287,21 +281,17 @@ export default function ShopPage() {
                   <option value="high">Price: High to Low</option>
                   <option value="rating">Top Rated</option>
                 </select>
-
               </div>
 
-              {/* Total Products */}
               <p className="mt-4 text-sm text-gray-500">
                 Showing {filteredProducts.length} Products
               </p>
-
             </div>
 
-            {/* Loading Skeleton */}
             {loading ? (
               <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6">
                 {Array.from({ length: 8 }).map((_, index) => (
-                  <ProductCardSkeleton key={index} />
+                  <ProductCardSkeleton key={`skeleton-${index}`} />
                 ))}
               </div>
             ) : error ? (
@@ -334,19 +324,17 @@ export default function ShopPage() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6">
-
                 {filteredProducts.map((product) => {
-                  const isLoaded = loadedImages[product.id];
+                  const productKey = String(product.id);
+                  const isLoaded = loadedImages[productKey];
 
                   return (
                     <Link
                       href={`/products/${product.id}`}
-                      key={product.id}
+                      key={productKey}
                       className="group"
                     >
                       <div className="relative aspect-[3/4] overflow-hidden bg-[#E8DDD5]">
-
-                        {/* Image Skeleton */}
                         {!isLoaded && (
                           <ImageSkeleton
                             className="absolute inset-0 h-full w-full"
@@ -354,30 +342,26 @@ export default function ShopPage() {
                           />
                         )}
 
-                        {/* Product Image */}
                         <img
                           src={product.thumbnail}
                           alt={product.title}
                           loading="lazy"
-                          onLoad={() => handleImageLoad(product.id)}
-                          onError={() => handleImageLoad(product.id)}
+                          onLoad={() => handleImageLoad(productKey)}
+                          onError={() => handleImageLoad(productKey)}
                           className={`h-full w-full object-cover transition-all duration-700 group-hover:scale-105 ${
                             isLoaded ? "opacity-100" : "opacity-0"
                           }`}
                         />
 
-                        {/* Category Badge */}
                         <span className="absolute left-3 top-3 bg-white px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#1A1716]">
                           {product.category}
                         </span>
 
-                        {/* Hover Button */}
                         <div className="absolute inset-x-0 bottom-0 translate-y-full bg-[#1A1716] py-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-white transition-transform duration-300 group-hover:translate-y-0">
                           View Product →
                         </div>
                       </div>
 
-                      {/* Product Details */}
                       <div className="pt-4">
                         <h3 className="truncate text-sm font-medium text-[#1A1716]">
                           {product.title}
@@ -396,7 +380,6 @@ export default function ShopPage() {
                     </Link>
                   );
                 })}
-
               </div>
             )}
           </div>
@@ -406,8 +389,6 @@ export default function ShopPage() {
       {/* Mobile Filter Drawer */}
       {isFilterOpen && (
         <div className="fixed inset-0 z-[100] lg:hidden">
-
-          {/* Backdrop */}
           <button
             type="button"
             aria-label="Close filters"
@@ -415,10 +396,7 @@ export default function ShopPage() {
             className="absolute inset-0 h-full w-full bg-black/50"
           />
 
-          {/* Drawer */}
           <div className="absolute inset-y-0 left-0 flex w-[88%] max-w-[380px] flex-col bg-[#FAF7F2] shadow-2xl animate-[slideIn_0.3s_ease-out]">
-
-            {/* Drawer Header */}
             <div className="flex items-center justify-between border-b border-[#E5DDD4] bg-white px-5 py-4">
               <div>
                 <h2 className="text-lg font-semibold text-[#1A1716]">
@@ -462,7 +440,6 @@ export default function ShopPage() {
               </div>
             </div>
 
-            {/* Drawer Content */}
             <div className="flex-1 overflow-y-auto p-4">
               <ShopSidebar
                 {...sidebarProps}
@@ -470,7 +447,6 @@ export default function ShopPage() {
               />
             </div>
 
-            {/* Drawer Footer */}
             <div className="border-t border-[#E5DDD4] bg-white p-4">
               <button
                 type="button"
@@ -480,11 +456,9 @@ export default function ShopPage() {
                 Apply Filters ({filteredProducts.length} Products)
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </main>
   );
 }

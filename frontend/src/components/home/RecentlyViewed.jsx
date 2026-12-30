@@ -10,8 +10,22 @@ export default function RecentlyViewed() {
     isRecentlyViewedReady,
   } = useRecentlyViewed();
 
+  // Remove duplicate products using their IDs.
+  const uniqueRecentlyViewed = Array.from(
+    new Map(
+      recentlyViewed
+        .filter(
+          (product) =>
+            product &&
+            product.id !== undefined &&
+            product.id !== null
+        )
+        .map((product) => [String(product.id), product])
+    ).values()
+  );
+
   // Wait until localStorage data is loaded.
-  if (!isRecentlyViewedReady || recentlyViewed.length === 0) {
+  if (!isRecentlyViewedReady || uniqueRecentlyViewed.length === 0) {
     return null;
   }
 
@@ -36,16 +50,16 @@ export default function RecentlyViewed() {
           </div>
 
           <span className="hidden text-xs uppercase tracking-[2px] text-[#746A5E] sm:block">
-            {recentlyViewed.length} Products
+            {uniqueRecentlyViewed.length} Products
           </span>
         </div>
 
         {/* Recently Viewed Products */}
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 lg:grid-cols-4 lg:gap-x-8">
-          {recentlyViewed.map((product) => (
+          {uniqueRecentlyViewed.map((product) => (
             <Link
               href={`/products/${product.id}`}
-              key={product.id}
+              key={String(product.id)}
               className="group block"
             >
               {/* Product Image */}

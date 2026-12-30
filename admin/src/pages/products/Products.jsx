@@ -373,7 +373,8 @@ export default function Products() {
                     <tr
                       key={productId}
                       style={{ animationDelay: `${index * 35}ms` }}
-                      className="product-table-row border-b border-[#EEECE3] transition-all duration-300 hover:bg-[#F1F5EB] last:border-0"
+                      className="product-table-row border-b border-[#EEECE3] transition-all duration-300 hover:bg-[#F1F5EB] last:border-0 cursor-pointer"
+                      onClick={() => navigate(`/products/${productId}`)}
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
@@ -432,9 +433,10 @@ export default function Products() {
                         <button
                           type="button"
                           title="More actions"
-                          onClick={(event) =>
-                            toggleMenu(event, productId)
-                          }
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleMenu(event, productId);
+                          }}
                           className={`rounded-lg p-2 transition-all duration-200 hover:scale-110 ${
                             openMenu?.id === productId
                               ? "bg-[#E7EEDC] text-[#28683F]"
@@ -493,9 +495,9 @@ export default function Products() {
             <button
               type="button"
               onClick={() => {
-                const id = openMenu.id;
+                const productId = openMenu.id;
                 setOpenMenu(null);
-                navigate(`/products/${id}`);
+                navigate(`/products/${productId}`);
               }}
               className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-[#315D40] transition hover:bg-[#E9ECDD]"
             >

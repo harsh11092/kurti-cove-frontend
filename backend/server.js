@@ -6,6 +6,7 @@ const path = require("path");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
+const { connectRedis } = require("./config/redis");
 
 const authRoutes = require("./routes/authRoutes");
 const passwordRoutes = require("./routes/passwordRoutes");
@@ -23,13 +24,26 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const customerAuthRoutes = require("./routes/customerAuthRoutes");
 const customerOrderRoutes = require("./routes/customerOrderRoutes");
+const customerCartRoutes = require("./routes/customerCartRoutes");
 
 const app = express();
 
 // CORS Configuration
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   })
 );
@@ -58,12 +72,12 @@ app.use("/api/auth", authRoutes);
 app.use("/api/password", passwordRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
-
 app.use("/api/orders", orderRoutes);
 
 app.use("/api/customers", customerRoutes);
 app.use("/api/customer-auth", customerAuthRoutes);
 app.use("/api/customer-orders", customerOrderRoutes);
+app.use("/api/customer-cart", customerCartRoutes);
 
 app.use("/api/admin-accounts", adminAccountRoutes);
 app.use("/api/registration", registrationRoutes);
@@ -81,6 +95,7 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   try {
     await connectDB();
+    await connectRedis();
 
     app.listen(PORT, () => {
       console.log(`Kurti Cover Backend running on port ${PORT}`);

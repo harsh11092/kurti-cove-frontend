@@ -1,7 +1,12 @@
 
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 const CartContext = createContext();
 
@@ -15,7 +20,11 @@ export function CartProvider({ children }) {
       const savedCart = localStorage.getItem("cloths-cart");
 
       if (savedCart) {
-        setCartItems(JSON.parse(savedCart));
+        const parsedCart = JSON.parse(savedCart);
+
+        if (Array.isArray(parsedCart)) {
+          setCartItems(parsedCart);
+        }
       }
     } catch (error) {
       console.error("Cart loading error:", error);
@@ -26,13 +35,24 @@ export function CartProvider({ children }) {
 
   // Save cart to localStorage
   useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem("cloths-cart", JSON.stringify(cartItems));
+    if (!isLoaded) return;
+
+    try {
+      localStorage.setItem(
+        "cloths-cart",
+        JSON.stringify(cartItems)
+      );
+    } catch (error) {
+      console.error("Cart saving error:", error);
     }
   }, [cartItems, isLoaded]);
 
   // Add product to cart
   const addToCart = (product) => {
+    if (!product || product.id === undefined || product.id === null) {
+      return;
+    }
+
     setCartItems((prevItems) => {
       const existingItem = prevItems.find(
         (item) => item.id === product.id
@@ -63,7 +83,9 @@ export function CartProvider({ children }) {
 
     setCartItems((prevItems) =>
       prevItems.map((item) =>
-        item.id === productId ? { ...item, quantity } : item
+        item.id === productId
+          ? { ...item, quantity }
+          : item
       )
     );
   };
@@ -93,6 +115,7 @@ export function CartProvider({ children }) {
         removeFromCart,
         updateQuantity,
         clearCart,
+        isLoaded,
       }}
     >
       {children}
@@ -108,4 +131,4 @@ export function useCart() {
   }
 
   return context;
-};
+}

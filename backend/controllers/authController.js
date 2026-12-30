@@ -92,60 +92,97 @@ const loginAdmin = async (req, res) => {
   }
 };
 
-// CREATE FIRST SUPER ADMIN
+// CREATE SUPER ADMIN
 const createFirstSuperAdmin = async (req, res) => {
   try {
     const { name, email, password, setupKey } = req.body;
 
-    if (setupKey !== process.env.ADMIN_SETUP_KEY) {
+    // DEBUG LOGS - SECRET VALUES ARE NEVER PRINTED
+    console.log(
+      "ADMIN_SETUP_KEY loaded:",
+      Boolean(process.env.ADMIN_SETUP_KEY)
+    );
+
+    console.log(
+      "Setup key received:",
+      Boolean(setupKey)
+    );
+
+    const setupKeyMatches =
+      typeof setupKey === "string" &&
+      typeof process.env.ADMIN_SETUP_KEY === "string" &&
+      setupKey.trim() === process.env.ADMIN_SETUP_KEY.trim();
+
+    console.log("Setup key matches:", setupKeyMatches);
+
+    // VERIFY SETUP KEY
+    if (!setupKeyMatches) {
       return res.status(403).json({
         success: false,
         message: "Invalid setup key.",
       });
     }
 
-    const adminCount = await Admin.countDocuments();
-
-    if (adminCount > 0) {
-      return res.status(403).json({
-        success: false,
-        message: "Admin setup has already been completed.",
-      });
-    }
-
-    if (!name || !email || !password || password.length < 6) {
+    // VALIDATE INPUT
+    if (
+      !name ||
+      !email ||
+      !password ||
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      password.length < 12
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Valid name, email and password are required.",
+        message: "Valid name, email and password of at least 12 characters are required.",
       });
     }
 
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // CHECK IF SUPER ADMIN ALREADY EXISTS
+    const existingSuperAdmin = await Admin.findOne({
+      role: "super_admin",
+    });
+
+    if (existingSuperAdmin) {
+      return res.status(409).json({
+        success: false,
+        message: "Super Admin already exists.",
+      });
+    }
+
+    // CHECK EMAIL DUPLICATE
     const existingAdmin = await Admin.findOne({
-      email: email.toLowerCase().trim(),
+      email: normalizedEmail,
     });
 
     if (existingAdmin) {
       return res.status(409).json({
         success: false,
-        message: "Email already exists.",
+        message: "This email is already registered. Please use another email.",
       });
     }
 
+    // CREATE SUPER ADMIN
     const admin = await Admin.create({
-      name,
-      email: email.toLowerCase().trim(),
+      name: name.trim(),
+      email: normalizedEmail,
       password,
       role: "super_admin",
+      isActive: true,
     });
 
     return res.status(201).json({
       success: true,
-      message: "Super admin created successfully.",
+      message: "Super Admin created successfully.",
       admin: {
         _id: admin._id,
         name: admin.name,
         email: admin.email,
         role: admin.role,
+        isActive: admin.isActive,
       },
     });
   } catch (error) {
@@ -356,15 +393,16 @@ const forgotPassword = async (req, res) => {
       isActive: true,
     });
 
-    // Generic response to avoid revealing registered emails
     if (!admin) {
+      console.log("Password reset requested for an unregistered email.");
+
       return res.status(200).json({
         success: true,
         message: "If this email is registered, an OTP will be sent.",
       });
     }
 
-    // Resend cooldown: 60 seconds
+    // RESEND COOLDOWN: 60 SECONDS
     if (
       admin.resetPasswordOtpSentAt &&
       Date.now() - admin.resetPasswordOtpSentAt.getTime() < 60000
@@ -385,7 +423,7 @@ const forgotPassword = async (req, res) => {
     await admin.save();
 
     try {
-      await transporter.sendMail({
+      const mailInfo = await transporter.sendMail({
         from: `"Kurti Cover Admin" <${process.env.EMAIL_USER}>`,
         to: admin.email,
         subject: "Password Reset OTP",
@@ -401,13 +439,21 @@ const forgotPassword = async (req, res) => {
           </div>
         `,
       });
+
+      console.log("OTP Email Accepted:", mailInfo.accepted);
+      console.log("OTP Email Rejected:", mailInfo.rejected);
+      console.log("OTP Email Message ID:", mailInfo.messageId);
+      console.log("OTP email handed to mail server successfully.");
     } catch (emailError) {
-      console.error("OTP Email Error:", emailError);
+      console.error("OTP Email Error:", emailError.message);
+      console.error("OTP Email Error Code:", emailError.code);
+      console.error("OTP Email Response:", emailError.response);
 
       admin.resetPasswordOtpHash = null;
       admin.resetPasswordOtpExpires = null;
       admin.resetPasswordOtpAttempts = 0;
       admin.resetPasswordOtpSentAt = null;
+
       await admin.save();
 
       return res.status(500).json({
@@ -468,6 +514,7 @@ const verifyResetOtp = async (req, res) => {
       admin.resetPasswordOtpHash = null;
       admin.resetPasswordOtpExpires = null;
       admin.resetPasswordOtpAttempts = 0;
+
       await admin.save();
 
       return res.status(400).json({
@@ -495,10 +542,8 @@ const verifyResetOtp = async (req, res) => {
       });
     }
 
-    // Generate a one-time reset token
     const resetToken = crypto.randomBytes(32).toString("hex");
 
-    // Store token hash in the OTP hash field
     admin.resetPasswordOtpHash = hashValue(resetToken);
     await admin.save();
 
@@ -574,7 +619,6 @@ const resetPassword = async (req, res) => {
 
     admin.password = newPassword;
 
-    // Clear OTP and reset data after successful password change
     admin.resetPasswordOtpHash = null;
     admin.resetPasswordOtpExpires = null;
     admin.resetPasswordOtpAttempts = 0;

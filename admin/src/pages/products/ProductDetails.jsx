@@ -12,6 +12,7 @@ import {
   Palette,
   Ruler,
   ImageIcon,
+  Star,
 } from "lucide-react";
 import { alerts } from "../../utils/alerts";
 import api from "../../api/axios";
@@ -31,13 +32,22 @@ export default function ProductDetails() {
 
         const response = await api.get(`/products/${id}`);
 
-        setProduct(response.data.product);
+        if (response.data.success) {
+          setProduct(response.data.product);
+        } else {
+          console.error("API error:", response.data.message);
+          alerts.error(
+            "Loading Failed",
+            response.data.message || "Unable to load product details."
+          );
+        }
       } catch (error) {
         console.error("Product details error:", error);
 
         alerts.error(
           "Loading Failed",
           error.response?.data?.message ||
+            error.message ||
             "Unable to load product details."
         );
       } finally {
@@ -45,7 +55,9 @@ export default function ProductDetails() {
       }
     };
 
-    loadProduct();
+    if (id) {
+      loadProduct();
+    }
   }, [id]);
 
   if (loading) {
@@ -61,23 +73,25 @@ export default function ProductDetails() {
 
   if (!product) {
     return (
-      <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-8 text-center">
-        <Package size={45} className="mx-auto mb-3 text-[#78977B]" />
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-8 text-center max-w-md">
+          <Package size={45} className="mx-auto mb-3 text-[#78977B]" />
 
-        <h2 className="text-xl font-bold text-[#173F2D]">
-          Product Not Found
-        </h2>
+          <h2 className="text-xl font-bold text-[#173F2D]">
+            Product Not Found
+          </h2>
 
-        <p className="mt-2 text-sm text-[#718071]">
-          This product does not exist or has been removed.
-        </p>
+          <p className="mt-2 text-sm text-[#718071]">
+            This product does not exist or has been removed.
+          </p>
 
-        <button
-          onClick={() => navigate("/products")}
-          className="mt-5 rounded-xl bg-[#315A40] px-5 py-3 text-white"
-        >
-          Back to Products
-        </button>
+          <button
+            onClick={() => navigate("/products")}
+            className="mt-5 rounded-xl bg-[#315A40] px-5 py-3 text-white hover:bg-[#1D4933] transition"
+          >
+            Back to Products
+          </button>
+        </div>
       </div>
     );
   }
@@ -94,21 +108,8 @@ export default function ProductDetails() {
   const formatPrice = (price) =>
     Number(price || 0).toLocaleString("en-IN");
 
-  const InfoCard = ({ icon: Icon, label, value }) => (
-    <div className="rounded-xl bg-[#F5F3E8] p-4">
-      <Icon size={20} className="text-[#78977B]" />
-
-      <p className="mt-3 text-xs text-[#718071]">{label}</p>
-
-      <p className="mt-1 font-semibold text-[#173F2D]">
-        {value ?? "—"}
-      </p>
-    </div>
-  );
-
   return (
-    <div className="space-y-6">
-
+    <div className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -139,13 +140,13 @@ export default function ProductDetails() {
         </button>
       </div>
 
-      {/* Main Content */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
-        {/* Product Images */}
-        <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-5 shadow-sm">
+        {/* Product Images - Left Column */}
+        <div className="lg:col-span-1 rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-5 shadow-sm h-fit sticky top-6">
 
-          <div className="flex h-[400px] items-center justify-center overflow-hidden rounded-xl bg-[#E5EBDD]">
+          <div className="flex h-[350px] items-center justify-center overflow-hidden rounded-xl bg-[#E5EBDD]">
             {images.length > 0 ? (
               <img
                 src={images[activeImage]}
@@ -166,13 +167,13 @@ export default function ProductDetails() {
           </div>
 
           {images.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2">
               {images.map((image, index) => (
                 <button
                   key={`${image}-${index}`}
                   type="button"
                   onClick={() => setActiveImage(index)}
-                  className={`h-16 w-16 overflow-hidden rounded-lg border-2 transition ${
+                  className={`h-14 w-14 overflow-hidden rounded-lg border-2 transition flex-shrink-0 ${
                     activeImage === index
                       ? "border-[#315A40]"
                       : "border-transparent"
@@ -181,7 +182,7 @@ export default function ProductDetails() {
                   <img
                     src={image}
                     alt={`${product.name} ${index + 1}`}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover hover:scale-105 transition"
                   />
                 </button>
               ))}
@@ -190,132 +191,161 @@ export default function ProductDetails() {
 
         </div>
 
-        {/* Product Information */}
-        <div className="space-y-6 rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+        {/* Product Information - Right Columns */}
+        <div className="lg:col-span-2 space-y-5">
+          
+          {/* Basic Info */}
+          <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
 
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#78977B]">
-              Product Information
-            </span>
-
-            <h2 className="mt-2 text-2xl font-bold text-[#173F2D]">
-              {product.name}
-            </h2>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#E5EBDD] px-3 py-1 text-xs font-semibold text-[#315A40]">
-                {product.status || "Active"}
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#78977B]">
+                Product Information
               </span>
 
-              {product.sku && (
-                <span className="rounded-full bg-[#F5F3E8] px-3 py-1 text-xs text-[#718071]">
-                  SKU: {product.sku}
+              <h2 className="mt-2 text-3xl font-bold text-[#173F2D]">
+                {product.name}
+              </h2>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[#E5EBDD] px-3 py-1 text-xs font-semibold text-[#315A40]">
+                  {product.status || "Active"}
                 </span>
-              )}
+
+                {product.sku && (
+                  <span className="rounded-full bg-[#F5F3E8] px-3 py-1 text-xs text-[#718071]">
+                    SKU: {product.sku}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Price */}
-          <div className="grid grid-cols-2 gap-4">
-            <InfoCard
-              icon={IndianRupee}
-              label="Selling Price"
-              value={`₹${formatPrice(product.price)}`}
-            />
+            {/* Price Section */}
+            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="rounded-lg bg-[#F5F3E8] p-3">
+                <p className="text-xs text-[#718071] mb-1">Selling Price</p>
+                <p className="text-lg font-bold text-[#173F2D]">
+                  ₹{formatPrice(product.price)}
+                </p>
+              </div>
 
-            <InfoCard
-              icon={IndianRupee}
-              label="MRP"
-              value={`₹${formatPrice(product.mrp)}`}
-            />
+              <div className="rounded-lg bg-[#F5F3E8] p-3">
+                <p className="text-xs text-[#718071] mb-1">MRP</p>
+                <p className="text-lg font-bold text-[#173F2D]">
+                  ₹{formatPrice(product.mrp)}
+                </p>
+              </div>
 
-            <InfoCard
-              icon={Layers3}
-              label="Category"
-              value={categoryName || "—"}
-            />
+              <div className="rounded-lg bg-[#F5F3E8] p-3">
+                <p className="text-xs text-[#718071] mb-1">Stock</p>
+                <p className="text-lg font-bold text-[#173F2D]">
+                  {product.stock ?? 0} pcs
+                </p>
+              </div>
 
-            <InfoCard
-              icon={Boxes}
-              label="Stock Quantity"
-              value={`${product.stock ?? 0} pcs`}
-            />
+              <div className="rounded-lg bg-[#F5F3E8] p-3">
+                <p className="text-xs text-[#718071] mb-1">Category</p>
+                <p className="text-lg font-bold text-[#173F2D]">
+                  {categoryName || "—"}
+                </p>
+              </div>
+            </div>
 
-            <InfoCard
-              icon={Tag}
-              label="Brand"
-              value={product.brand || "Kurti Cover"}
-            />
+            {/* Additional Details */}
+            <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="rounded-lg bg-[#E5EBDD] p-3">
+                <Tag size={16} className="text-[#78977B] mb-1" />
+                <p className="text-xs text-[#718071]">Brand</p>
+                <p className="text-sm font-semibold text-[#173F2D]">
+                  {product.brand || "Kurti Cover"}
+                </p>
+              </div>
 
-            <InfoCard
-              icon={Package}
-              label="Gender"
-              value={product.gender || "—"}
-            />
+              <div className="rounded-lg bg-[#E5EBDD] p-3">
+                <Package size={16} className="text-[#78977B] mb-1" />
+                <p className="text-xs text-[#718071]">Gender</p>
+                <p className="text-sm font-semibold text-[#173F2D]">
+                  {product.gender || "—"}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-[#E5EBDD] p-3">
+                <Boxes size={16} className="text-[#78977B] mb-1" />
+                <p className="text-xs text-[#718071]">Total Stock</p>
+                <p className="text-sm font-semibold text-[#173F2D]">
+                  {product.stock ?? 0}
+                </p>
+              </div>
+            </div>
+
           </div>
 
           {/* Description */}
-          <div>
-            <h3 className="mb-2 font-semibold text-[#173F2D]">
-              Product Description
+          <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+            <h3 className="mb-3 font-semibold text-[#173F2D] text-lg">
+              Description
             </h3>
 
-            <p className="text-sm leading-7 text-[#718071]">
+            <p className="text-sm leading-7 text-[#718071] whitespace-pre-wrap">
               {product.description ||
                 "No description added for this product."}
             </p>
           </div>
 
-          {/* Sizes */}
-          {product.sizes?.length > 0 && (
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <Ruler size={18} className="text-[#78977B]" />
-                <h3 className="font-semibold text-[#173F2D]">
-                  Available Sizes
-                </h3>
-              </div>
+          {/* Attributes Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            
+            {/* Sizes */}
+            {product.sizes?.length > 0 && (
+              <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+                <div className="mb-4 flex items-center gap-2">
+                  <Ruler size={18} className="text-[#78977B]" />
+                  <h3 className="font-semibold text-[#173F2D]">
+                    Available Sizes
+                  </h3>
+                </div>
 
-              <div className="flex flex-wrap gap-2">
-                {product.sizes.map((size) => (
-                  <span
-                    key={size}
-                    className="rounded-lg border border-[#E5E3D5] bg-[#F5F3E8] px-4 py-2 text-sm font-medium text-[#315A40]"
-                  >
-                    {size}
-                  </span>
-                ))}
+                <div className="flex flex-wrap gap-2">
+                  {product.sizes.map((size) => (
+                    <span
+                      key={size}
+                      className="rounded-lg border border-[#E5E3D5] bg-[#F5F3E8] px-3 py-1.5 text-sm font-medium text-[#315A40]"
+                    >
+                      {size}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Colors */}
-          {product.colors?.length > 0 && (
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <Palette size={18} className="text-[#78977B]" />
-                <h3 className="font-semibold text-[#173F2D]">
-                  Available Colors
-                </h3>
-              </div>
+            {/* Colors */}
+            {product.colors?.length > 0 && (
+              <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+                <div className="mb-4 flex items-center gap-2">
+                  <Palette size={18} className="text-[#78977B]" />
+                  <h3 className="font-semibold text-[#173F2D]">
+                    Available Colors
+                  </h3>
+                </div>
 
-              <div className="flex flex-wrap gap-2">
-                {product.colors.map((color) => (
-                  <span
-                    key={color}
-                    className="rounded-lg border border-[#E5E3D5] bg-[#F5F3E8] px-4 py-2 text-sm text-[#315A40]"
-                  >
-                    {color}
-                  </span>
-                ))}
+                <div className="flex flex-wrap gap-2">
+                  {product.colors.map((color) => (
+                    <span
+                      key={color}
+                      className="rounded-lg border border-[#E5E3D5] bg-[#F5F3E8] px-3 py-1.5 text-sm text-[#315A40]"
+                    >
+                      {color}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+
+          </div>
 
           {/* Tags */}
           {product.tags?.length > 0 && (
-            <div>
-              <h3 className="mb-3 font-semibold text-[#173F2D]">
+            <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+              <h3 className="mb-4 font-semibold text-[#173F2D]">
                 Product Tags
               </h3>
 
@@ -332,10 +362,51 @@ export default function ProductDetails() {
             </div>
           )}
 
+          {/* Reviews Section - if product has reviews data */}
+          {product.reviews && product.reviews.length > 0 && (
+            <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-6 shadow-sm">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Star size={18} className="text-[#78977B]" />
+                  <h3 className="font-semibold text-[#173F2D]">
+                    Customer Reviews
+                  </h3>
+                </div>
+                <span className="text-sm text-[#718071]">
+                  {product.reviews.length} review{product.reviews.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {product.reviews.slice(0, 5).map((review, index) => (
+                  <div key={index} className="border-b border-[#E5E3D5] pb-3 last:border-0">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-medium text-[#173F2D] text-sm">
+                        {review.author || "Anonymous"}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            size={14}
+                            className={i < (review.rating || 5) ? "fill-[#FFB800] text-[#FFB800]" : "text-[#E5E3D5]"}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-sm text-[#718071]">
+                      {review.comment || review.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Product ID */}
-          <div className="border-t border-[#E5E3D5] pt-4">
+          <div className="rounded-2xl border border-[#E5E3D5] bg-[#FFFEF8] p-4 shadow-sm text-center">
             <p className="break-all text-xs text-[#899087]">
-              Product ID: {product._id}
+              Product ID: <span className="font-mono">{product._id}</span>
             </p>
           </div>
 

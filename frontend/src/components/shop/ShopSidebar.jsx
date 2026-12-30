@@ -19,8 +19,20 @@ export default function ShopSidebar({
   onClearFilters,
   showHeader = true,
 }) {
+  // Remove duplicate categories using their slug.
+  const uniqueCategories = Array.from(
+    new Map(
+      categories
+        .filter((category) => category?.slug)
+        .map((category) => [category.slug, category])
+    ).values()
+  );
+
+  // Remove duplicate brands.
   const brands = [
-    ...new Set(products.map((product) => product.brand).filter(Boolean)),
+    ...new Set(
+      products.map((product) => product.brand).filter(Boolean)
+    ),
   ];
 
   const availablePrices = products.map((product) => product.price);
@@ -62,7 +74,7 @@ export default function ShopSidebar({
             All Products
           </label>
 
-          {categories.map((category) => (
+          {uniqueCategories.map((category) => (
             <label
               key={category.slug}
               className="flex cursor-pointer items-center gap-3 text-sm text-gray-600"

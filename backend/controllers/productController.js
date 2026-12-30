@@ -3,6 +3,74 @@ const Product = require("../models/Product");
 const Category = require("../models/Category");
 const cloudinary = require("../config/cloudinary");
 const mongoose = require("mongoose");
+const { getRedisClient } = require("../config/redis");
+
+const PRODUCT_LIST_CACHE_KEY = "products:all";
+const PRODUCT_CACHE_PREFIX = "product:";
+const CACHE_TTL = 60;
+
+// Redis cache helpers
+const getCache = async (key) => {
+  try {
+    const redis = getRedisClient();
+
+    if (!redis || redis.status !== "ready") {
+      return null;
+    }
+
+    const cachedData = await redis.get(key);
+
+    if (!cachedData) {
+      return null;
+    }
+
+    return JSON.parse(cachedData);
+  } catch (error) {
+    console.error("Redis Cache Read Error:", error.message);
+    return null;
+  }
+};
+
+const setCache = async (key, data) => {
+  try {
+    const redis = getRedisClient();
+
+    if (!redis || redis.status !== "ready") {
+      return;
+    }
+
+    await redis.set(
+      key,
+      JSON.stringify(data),
+      "EX",
+      CACHE_TTL
+    );
+  } catch (error) {
+    console.error("Redis Cache Write Error:", error.message);
+  }
+};
+
+const invalidateProductCache = async (productId = null) => {
+  try {
+    const redis = getRedisClient();
+
+    if (!redis || redis.status !== "ready") {
+      return;
+    }
+
+    const keys = [PRODUCT_LIST_CACHE_KEY];
+
+    if (productId) {
+      keys.push(`${PRODUCT_CACHE_PREFIX}${productId}`);
+    }
+
+    await redis.del(...keys);
+
+    console.log("Product cache invalidated successfully.");
+  } catch (error) {
+    console.error("Redis Cache Invalidation Error:", error.message);
+  }
+};
 
 // Upload image buffer to Cloudinary
 const uploadToCloudinary = (fileBuffer) => {
@@ -60,16 +128,32 @@ const createSlug = (name) => {
 // Get All Products
 const getProducts = async (req, res) => {
   try {
+    const cachedProducts = await getCache(PRODUCT_LIST_CACHE_KEY);
+
+    if (cachedProducts) {
+      console.log("PRODUCTS CACHE HIT - Redis se data mila");
+
+      return res.status(200).json(cachedProducts);
+    }
+
+    console.log("PRODUCTS CACHE MISS - MongoDB se data aa raha hai");
+
     const products = await Product.find()
       .populate("category", "name")
       .sort({ createdAt: -1 });
 
-    res.status(200).json({
+    const response = {
       success: true,
       count: products.length,
       products,
-    });
+    };
+
+    await setCache(PRODUCT_LIST_CACHE_KEY, response);
+
+    res.status(200).json(response);
   } catch (error) {
+    console.error("Get Products Error:", error.message);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -87,6 +171,18 @@ const getProduct = async (req, res) => {
       });
     }
 
+    const cacheKey = `${PRODUCT_CACHE_PREFIX}${req.params.id}`;
+
+    const cachedProduct = await getCache(cacheKey);
+
+    if (cachedProduct) {
+      console.log("SINGLE PRODUCT CACHE HIT:", req.params.id);
+
+      return res.status(200).json(cachedProduct);
+    }
+
+    console.log("SINGLE PRODUCT CACHE MISS:", req.params.id);
+
     const product = await Product.findById(req.params.id)
       .populate("category", "name");
 
@@ -97,11 +193,17 @@ const getProduct = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    const response = {
       success: true,
       product,
-    });
+    };
+
+    await setCache(cacheKey, response);
+
+    res.status(200).json(response);
   } catch (error) {
+    console.error("Get Product Error:", error.message);
+
     res.status(500).json({
       success: false,
       message: error.message,
@@ -210,12 +312,16 @@ const createProduct = async (req, res) => {
       isActive: (status || "Active") === "Active",
     });
 
+    await invalidateProductCache();
+
     res.status(201).json({
       success: true,
       message: "Product created successfully.",
       product,
     });
   } catch (error) {
+    console.error("Create Product Error:", error.message);
+
     res.status(400).json({
       success: false,
       message: error.message,
@@ -326,6 +432,13 @@ const updateProduct = async (req, res) => {
     }
 
     if (req.files && req.files.length > 0) {
+      if (product.images.length + req.files.length > 5) {
+        return res.status(400).json({
+          success: false,
+          message: "Maximum 5 images are allowed in total.",
+        });
+      }
+
       const uploadedImages = [];
 
       for (const file of req.files) {
@@ -334,18 +447,13 @@ const updateProduct = async (req, res) => {
       }
 
       updates.images = [...product.images, ...uploadedImages];
-
-      if (updates.images.length > 5) {
-        return res.status(400).json({
-          success: false,
-          message: "Maximum 5 images are allowed in total.",
-        });
-      }
     }
 
     Object.assign(product, updates);
 
     await product.save();
+
+    await invalidateProductCache(req.params.id);
 
     res.status(200).json({
       success: true,
@@ -353,6 +461,8 @@ const updateProduct = async (req, res) => {
       product,
     });
   } catch (error) {
+    console.error("Update Product Error:", error.message);
+
     res.status(400).json({
       success: false,
       message: error.message,
@@ -379,11 +489,15 @@ const deleteProduct = async (req, res) => {
       });
     }
 
+    await invalidateProductCache(req.params.id);
+
     res.status(200).json({
       success: true,
       message: "Product deleted successfully.",
     });
   } catch (error) {
+    console.error("Delete Product Error:", error.message);
+
     res.status(500).json({
       success: false,
       message: error.message,
